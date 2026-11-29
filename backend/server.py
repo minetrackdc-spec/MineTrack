@@ -838,11 +838,21 @@ async def dashboard_charts(current_user: dict = Depends(DASHBOARD_READERS)):
         async with db.execute("SELECT status, COUNT(*) FROM equipment GROUP BY status") as c:
             equip_status = {r[0]: r[1] for r in await c.fetchall()}
 
-        # Avancement par PEG (dernière valeur connue par peg)
+        # Dernier relevé enregistré par PEG, avec un ordre stable en cas d'égalité.
         async with db.execute(
-            "SELECT peg_id, AVG(progress_percent) as pct FROM work_progress WHERE peg_id IS NOT NULL AND peg_id != '' GROUP BY peg_id ORDER BY peg_id LIMIT 20"
+            """
+            WITH latest AS (
+                SELECT peg_id, progress_percent,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY peg_id ORDER BY created_at DESC NULLS LAST, id DESC
+                       ) AS rank
+                FROM work_progress
+                WHERE peg_id IS NOT NULL AND peg_id <> '' AND progress_percent IS NOT NULL
+            )
+            SELECT peg_id, progress_percent FROM latest WHERE rank = 1 ORDER BY peg_id
+            """
         ) as c:
-            peg_progress = [{"peg_id": r[0], "progress": round(r[1] or 0, 1)} for r in await c.fetchall()]
+            peg_progress = [{"peg_id": r[0], "progress": round(r[1], 1)} for r in await c.fetchall()]
 
         # Incidents par jour (14 derniers jours avec données)
         async with db.execute(
