@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { MessageCircle, Send, X } from 'lucide-react';
+import { ArrowRight, ClipboardList, MapPin, MessageCircle, Send, X } from 'lucide-react';
 import './MineTrackAssistant.css';
 
 export default function MineTrackAssistant({ role }) {
   const dialog = useRef(null);
+  const thread = useRef(null);
+  const sequence = useRef(0);
   const [message, setMessage] = useState('');
-  const [exchange, setExchange] = useState(null);
+  const [exchanges, setExchanges] = useState([]);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -28,11 +30,17 @@ export default function MineTrackAssistant({ role }) {
     };
   }, [open]);
 
+  useEffect(() => {
+    if (open && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
+  }, [exchanges, open]);
+
   async function send(text, action) {
     const question = text.trim();
     if (busy || !question) return;
     setBusy(true);
-    setExchange({ question });
+    const id = ++sequence.current;
+    setExchanges((previous) => [...previous.slice(-11), { id, question, reply: null }]);
+    const finish = (reply) => setExchanges((previous) => [...previous.slice(0, -1), { id, question, reply }]);
     try {
       const response = await fetch('/api/assistant', {
         method: 'POST',
@@ -43,10 +51,10 @@ export default function MineTrackAssistant({ role }) {
       });
       const data = await response.json();
       const reply = response.ok ? data.reply : data.detail;
-      setExchange({ question, reply: typeof reply === 'string' ? reply : 'La demande a échoué.' });
+      finish(typeof reply === 'string' ? reply : 'La demande a échoué.');
       if (response.ok && !action) setMessage('');
     } catch {
-      setExchange({ question, reply: 'Impossible de recevoir une réponse. Réessaie dans un instant.' });
+      finish('Impossible de recevoir une réponse. Réessaie dans un instant.');
     } finally {
       setBusy(false);
     }
@@ -58,44 +66,49 @@ export default function MineTrackAssistant({ role }) {
         dialog.current.showModal();
         setOpen(true);
       }}>
-        <MessageCircle size={19} aria-hidden="true" /> Assistant IA
+        <MessageCircle size={20} aria-hidden="true" /> Assistant IA
       </button>
       <dialog ref={dialog} className="mt-assistant" aria-labelledby="mt-assistant-title" onClose={() => setOpen(false)}>
         <header className="mt-assistant-header">
-          <h2 id="mt-assistant-title">Assistant MineTrack</h2>
-          <button className="btn btn-secondary" type="button" aria-label="Fermer l’assistant" onClick={() => dialog.current.close()}>
+          <div className="mt-assistant-title">
+            <img src="/logo-mark.png" width="36" height="36" alt="" />
+            <h2 id="mt-assistant-title">Assistant MineTrack</h2>
+          </div>
+          <button className="mt-assistant-close" type="button" aria-label="Fermer l’assistant" onClick={() => dialog.current.close()}>
             <X size={19} aria-hidden="true" />
           </button>
         </header>
-        <div className="mt-assistant-body">
-          <p>Pose une question sur MineTrack ou demande un brouillon de rapport de shift.</p>
-          <div className="mt-assistant-shortcuts">
-            <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => send('Combien de PEG sont enregistrés ?', 'count_pegs')}>
-              Compter les PEG
+        <div className="mt-assistant-thread" ref={thread} role="log" aria-label="Conversation MineTrack">
+          {exchanges.length === 0 && <p className="mt-assistant-intro">Comment puis-je t’aider ?</p>}
+          {exchanges.map(({ id, question, reply }) => (
+            <div className="mt-assistant-exchange" key={id}>
+              <p className="mt-assistant-question"><span className="mt-assistant-sr">Toi : </span>{question}</p>
+              <p className="mt-assistant-reply"><span className="mt-assistant-sr">Assistant : </span>{reply ?? 'Un instant…'}</p>
+            </div>
+          ))}
+        </div>
+        <footer className="mt-assistant-compose">
+          <div className="mt-assistant-shortcuts" aria-label="Raccourcis">
+            <button type="button" disabled={busy} onClick={() => send('Combien de PEG sont enregistrés ?', 'count_pegs')}>
+              <MapPin size={15} aria-hidden="true" /> Compter les PEG <ArrowRight size={13} aria-hidden="true" />
             </button>
             {['admin', 'supervisor'].includes(role) && (
-              <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => send('Combien de comptes sont en attente ?', 'count_pending_users')}>
-                Demandes en attente
+              <button type="button" disabled={busy} onClick={() => send('Combien de comptes sont en attente ?', 'count_pending_users')}>
+                <ClipboardList size={15} aria-hidden="true" /> Demandes en attente <ArrowRight size={13} aria-hidden="true" />
               </button>
             )}
           </div>
-          {exchange && (
-            <div className="mt-assistant-exchange" aria-live="polite">
-              <p><strong>Toi</strong><br />{exchange.question}</p>
-              <p><strong>Assistant</strong><br />{busy ? 'Un instant…' : exchange.reply}</p>
-            </div>
-          )}
           <form onSubmit={(event) => { event.preventDefault(); void send(message); }}>
-            <label htmlFor="mt-assistant-message">Ta demande</label>
-            <textarea className="form-input" id="mt-assistant-message" rows={3} maxLength={1500} value={message} disabled={busy}
-              aria-describedby="mt-assistant-data" placeholder="Ex. Prépare un modèle de rapport de shift"
+            <label className="mt-assistant-sr" htmlFor="mt-assistant-message">Ta demande</label>
+            <textarea id="mt-assistant-message" rows={2} maxLength={1500} value={message} readOnly={busy}
+              aria-describedby="mt-assistant-data" placeholder="Écris ta demande…"
               onChange={(event) => setMessage(event.target.value)} />
-            <small id="mt-assistant-data">Le texte libre est envoyé à un service IA. Évite les mots de passe et les données sensibles.</small>
-            <button className="btn btn-primary" type="submit" disabled={busy || !message.trim()}>
-              <Send size={16} aria-hidden="true" /> Envoyer
+            <button type="submit" aria-label="Envoyer" disabled={busy || !message.trim()}>
+              <Send size={19} aria-hidden="true" />
             </button>
           </form>
-        </div>
+          <small id="mt-assistant-data">Les messages libres sont traités par un service IA. N’y saisis pas de données sensibles.</small>
+        </footer>
       </dialog>
     </>
   );
