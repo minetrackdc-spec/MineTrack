@@ -1408,6 +1408,21 @@ select.premium-input option { background: var(--color-rock-2); color: var(--colo
 
 .mt-main { flex: 1; min-width: 0; padding: 2rem 2.5rem 3rem; }
 .mt-main--flush { padding: 0 0 7.5rem; }
+.mt-route-loading { padding: 1.25rem; color: var(--color-stone); }
+
+.report-paper, .report-paper * {
+  font-family: 'Times New Roman', Times, serif !important;
+  font-size: 12pt !important;
+  color: #000 !important;
+  background: #fff !important;
+  border-color: #000 !important;
+  box-shadow: none !important;
+}
+.report-paper img { filter: grayscale(1); }
+.report-paper-fields { margin: 0; }
+.report-paper-fields > div { padding: 0.6rem 0; border-top: 1px solid #000; }
+.report-paper-fields dt { font-weight: bold; }
+.report-paper-fields dd { margin: 0.1rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* En-tete degrade + salutation */
 .mt-hero { background: var(--color-hero); padding: 1.25rem 1.25rem 1.5rem; }

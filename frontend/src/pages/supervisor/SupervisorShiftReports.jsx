@@ -3,17 +3,13 @@ import { AlertTriangle, Loader2, Plus } from 'lucide-react';
 import api from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { payloadRows } from '../../utils/reportPdf';
 
 const CSS = `
 .ssr{--ore:#EE9B5F;--ore-hot:#F6C29A;--panel:#FFFFFF;--line:#ECEDF0;--txt:#2A2C31;--muted:#8B8E95;
 color:var(--txt);font-family:'Inter',system-ui,sans-serif}
 .ssr h1{margin:0 0 .35rem;font-size:1.4rem}
-.ssr__sub{margin:0 0 1.5rem;color:var(--muted);font-size:.85rem}
-.ssr__tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.6rem;margin-bottom:1.5rem;max-width:64rem}
-.ssr__tab{padding:.75rem .9rem;border:1px solid var(--line);border-radius:9px;background:#F7F8FA;color:var(--txt);
-font-size:.85rem;font-weight:600;cursor:pointer;text-align:left}
-.ssr__tab.is-active{background:linear-gradient(180deg,var(--ore-hot),var(--ore));color:#3F1F08;border-color:#F6CBA8}
-.ssr__bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:1rem;max-width:46rem;margin-bottom:1.5rem}
+.ssr__bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr));gap:1rem;max-width:46rem;margin:1rem 0 1.5rem}
 .ssr__bar label{display:block;font-size:.76rem;color:var(--muted);margin-bottom:.3rem}
 .ssr__bar input,.ssr__bar select{width:100%;padding:.6rem .7rem;border:1px solid var(--line);border-radius:7px;
 background:#F7F8FA;color:var(--txt);font-size:.9rem}
@@ -29,8 +25,6 @@ font-size:.95rem;cursor:pointer;text-align:left}
 .ssr__panel{margin-top:.6rem;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:1.25rem;max-width:46rem}
 .ssr__panel h2{margin:0 0 .3rem;font-size:1rem}
 .ssr__hint{margin:0 0 1rem;font-size:.8rem;color:var(--muted)}
-.ssr__panel pre{margin:0;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,monospace;
-font-size:.82rem;line-height:1.6}
 .ssr__field{display:grid;gap:.3rem;margin-bottom:.9rem}
 .ssr__field label{font-size:.78rem;color:var(--muted)}
 .ssr__field input,.ssr__field select,.ssr__field textarea{padding:.6rem .7rem;border:1px solid var(--line);
@@ -199,14 +193,6 @@ function ReportField({ field, value, onChange }) {
     <input {...common} type={field.type} value={value} required={field.required}
       onChange={(e) => onChange(e.target.value)} />
   );
-}
-
-function formatPayload(raw) {
-  try {
-    return JSON.stringify(typeof raw === 'string' ? JSON.parse(raw) : raw, null, 2);
-  } catch {
-    return String(raw);
-  }
 }
 
 export default function SupervisorShiftReports() {
@@ -409,20 +395,15 @@ export default function SupervisorShiftReports() {
     <div className="ssr">
       <style>{CSS}</style>
       <h1>Rapports de shift</h1>
-      <p className="ssr__sub">Bonjour {user?.name} — choisis ta fonction du jour, puis le site et le shift.</p>
-
       {error && <p className="ssr__empty" role="alert"><AlertTriangle size={16} /> {error}</p>}
 
-      <div className="ssr__tabs">
-        {Object.entries(FUNCTIONS).map(([key, fn]) => (
-          <button key={key} type="button" className={`ssr__tab${fnKey === key ? ' is-active' : ''}`}
-            onClick={() => { setFnKey(key); setOpen(null); }}>
-            {fn.label}
-          </button>
-        ))}
-      </div>
-
       <div className="ssr__bar">
+        <div>
+          <label htmlFor="ssr-function">Fonction</label>
+          <select id="ssr-function" value={fnKey} onChange={(e) => { setFnKey(e.target.value); setOpen(null); }}>
+            {Object.entries(FUNCTIONS).map(([key, fn]) => <option key={key} value={key}>{fn.label}</option>)}
+          </select>
+        </div>
         <div>
           <label htmlFor="ssr-site">Site</label>
           <select id="ssr-site" value={siteId} onChange={(e) => { setOpen(null); setAgents([]); setSiteId(e.target.value); }}>
@@ -448,7 +429,7 @@ export default function SupervisorShiftReports() {
           const repeatable = item.kind !== 'shift_report';
           const found = !repeatable && byType[item.reportType];
           return (
-            <button key={item.key} className={`ssr__item${open === item.key ? ' is-open' : ''}`}
+            <button key={item.key} type="button" aria-expanded={open === item.key} className={`ssr__item${open === item.key ? ' is-open' : ''}`}
               onClick={() => openItem(item)}>
               <span>{item.label}</span>
               {!repeatable && <span className={`ssr__tag ${found ? 'ok' : 'miss'}`}>{found ? 'Soumis' : 'Manquant'}</span>}
@@ -462,11 +443,15 @@ export default function SupervisorShiftReports() {
         const submitted = byType[item.reportType];
         if (submitted) {
           return (
-            <div className="ssr__panel">
+            <section className="ssr__panel report-paper">
               <h2>{item.label}</h2>
               <p className="ssr__hint">Déjà soumis pour ce shift.</p>
-              <pre>{formatPayload(submitted.payload)}</pre>
-            </div>
+              <dl className="report-paper-fields">
+                {payloadRows(submitted.payload, item.fields).map(([label, value], index) => (
+                  <div key={index}><dt>{label}</dt><dd>{value}</dd></div>
+                ))}
+              </dl>
+            </section>
           );
         }
         return (

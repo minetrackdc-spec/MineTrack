@@ -167,7 +167,7 @@ export default function GeologistReport() {
               <button onClick={() => setShowPdf(false)} className="btn btn-ghost btn-icon"><X size={20}/></button>
             </div>
             
-            <div className="modal-body print-body" id="pdf-content" style={{ flex: 1, overflowY: 'auto', background: 'white', padding: '3rem', color: 'black' }}>
+            <div className="modal-body print-body report-paper" id="pdf-content" style={{ flex: 1, overflowY: 'auto', background: 'white', padding: '3rem', color: 'black' }}>
               <div style={{ fontFamily: '"Times New Roman", Times, serif' }}>
                 <div style={{ textAlign: 'center', marginBottom: '2rem', borderBottom: '2px solid black', paddingBottom: '1rem' }}>
                   <h1 style={{ margin: '0 0 0.5rem 0', color: 'black', fontSize: '24px' }}>RAPPORT DÉTAILLÉ - GÉOLOGIE</h1>

@@ -3,8 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FileBarChart2, BarChart2, ShieldAlert, DollarSign, Factory, Download, Loader2 } from 'lucide-react';
 import { reportsAPI } from '../api';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import html2canvas from 'html2canvas';
-import { jsPDF } from 'jspdf';
+import { useToast } from '../contexts/ToastContext';
 
 const COLORS = ['#EE9B5F', '#10B981', '#3B82F6', '#F59E0B', '#8B5CF6', '#EF4444', '#06B6D4'];
 
@@ -105,6 +104,7 @@ function SummarySection({ title, icon: Icon, color, data, analysis }) {
 
 export default function ReportsPage() {
   const { t } = useTranslation();
+  const { toast } = useToast();
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
@@ -119,21 +119,44 @@ export default function ReportsPage() {
   const exportPDF = async () => {
     setIsExporting(true);
     try {
-      const element = document.getElementById('report-content');
-      const canvas = await html2canvas(element, { 
-        scale: 2,
-        useCORS: true,
-        backgroundColor: '#0f1115' // match dark background
+      const { generateReport } = await import('../utils/reportPdf');
+      const table = (caption, entries, format = String) => ({
+        type: 'table', caption, head: ['Indicateur', 'Valeur'], widths: [2, 1],
+        rows: entries.map(({ name, value }) => [name, format(value)]),
       });
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF('p', 'mm', 'a4');
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-      
-      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-      pdf.save(`Rapport_Minetrack_${new Date().toISOString().split('T')[0]}.pdf`);
-    } catch (err) {
-      console.error('Erreur lors de l\'export PDF:', err);
+      const number = (value) => value != null ? value.toLocaleString('fr-FR') : '—';
+      const sections = [
+        { title: t('reports.summary_prod'), blocks: [
+          { type: 'p', text: `${t('reports.total_tonnage')} : ${number(summary?.production_summary?.total_tonnage)} t\n${t('reports.total_volume')} : ${number(summary?.production_summary?.total_volume_m3)} m³` },
+          table(t('reports.summary_prod'), Object.entries(summary?.production_summary?.by_material || {}).map(([name, value]) => ({ name, value })), (value) => `${number(value)} t`),
+          { type: 'p', text: getAnalysisText('production', summary, t) },
+        ] },
+        { title: 'PEG', blocks: [
+          { type: 'p', text: `${t('reports.total_pegs')} : ${number(summary?.pegs_summary?.total)}` },
+          table(t('reports.pegs_by_status'), pegsByStatus, number),
+          table(t('reports.pegs_by_zone'), pegsByZone, number),
+          { type: 'p', text: getAnalysisText('pegs', summary, t) },
+        ] },
+        { title: t('reports.summary_hse'), blocks: [
+          { type: 'p', text: `${t('kpi.hse_incidents')} : ${number(summary?.safety_summary?.total_incidents)}` },
+          table(t('reports.hse_by_severity'), hseBySeverity, number),
+          table(t('reports.summary_hse'), Object.entries(summary?.safety_summary?.by_type || {}).map(([name, value]) => ({ name, value })), number),
+          { type: 'p', text: getAnalysisText('hse', summary, t) },
+        ] },
+        { title: t('reports.summary_fin'), blocks: [
+          { type: 'p', text: `${t('reports.total_expenses')} : ${number(summary?.financial_summary?.total_expenditure)} $` },
+          table(t('reports.fin_by_category'), finByCategory, (value) => `${number(value)} $`),
+          { type: 'p', text: getAnalysisText('finance', summary, t) },
+        ] },
+      ];
+      await generateReport({
+        title: t('reports.title'),
+        period: new Date().toLocaleDateString('fr-FR'),
+        fileName: `Rapport_Minetrack_${new Date().toISOString().split('T')[0]}.pdf`,
+        sections,
+      });
+    } catch {
+      toast('Impossible de générer le rapport PDF.', 'error');
     } finally {
       setIsExporting(false);
     }

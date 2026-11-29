@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Sun, Moon, Layers, FileText, AlertTriangle, Download, Loader2 } from 'lucide-react';
 import PageHero from '../../components/PageHero';
 import api from '../../api';
+import { payloadRows } from '../../utils/reportPdf';
 
-// Rapport de shift d'un site : page de garde + table des matieres + un
-// tableau par rapport recu (cf. utils/reportPdf.js).
+// Rapport de shift d'un site : contexte et détail des rapports reçus.
 async function exportReportsPDF({ siteName, day, shift, reports, reportDefs, shiftLabel, notSubmittedLabel }) {
-  const { generateReport, payloadRows } = await import('../../utils/reportPdf');
+  const { generateReport } = await import('../../utils/reportPdf');
   const dateFr = new Date(`${day}T12:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const received = reportDefs.filter((r) => reports.some((x) => x.report_type === r.key));
   const missing = reportDefs.filter((r) => !reports.some((x) => x.report_type === r.key));
@@ -250,9 +250,13 @@ export default function ManagementReports() {
             </section>
 
             {open && byType[open] && (
-              <section className="mt-card mgt__panel">
+              <section className="mt-card mgt__panel report-paper">
                 <h2>{REPORTS.find((r) => r.key === open)?.label}</h2>
-                <pre>{formatPayload(byType[open].payload)}</pre>
+                <dl className="report-paper-fields">
+                  {payloadRows(byType[open].payload).map(([label, value], index) => (
+                    <div key={index}><dt>{label}</dt><dd>{value}</dd></div>
+                  ))}
+                </dl>
               </section>
             )}
           </>
@@ -285,11 +289,4 @@ export default function ManagementReports() {
       </div>
     </div>
   );
-}
-function formatPayload(raw) {
-  try {
-    return JSON.stringify(typeof raw === 'string' ? JSON.parse(raw) : raw, null, 2);
-  } catch {
-    return String(raw);
-  }
 }

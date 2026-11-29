@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
 import ProtectedRoute from './components/ProtectedRoute';
+import RouteContent from './components/RouteContent';
 
 // Layouts chargés eagerly (utilisés à chaque navigation dans leur zone, petits)
 import Layout from './components/Layout';
@@ -67,16 +68,12 @@ function SignedInAssistant() {
   return user ? <MineTrackAssistant key={user.sub} role={user.role} /> : null;
 }
 
-function RouteFallback() {
-  return <div style={{ padding: '2rem', opacity: 0.6 }}>Chargement…</div>;
-}
-
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
           <ToastProvider>
-            <Suspense fallback={<RouteFallback />}>
+            <RouteContent>
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/" element={<ProtectedRoute />} />
@@ -178,7 +175,7 @@ export default function App() {
 
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
-            </Suspense>
+            </RouteContent>
             <Suspense fallback={null}>
               <SignedInAssistant />
             </Suspense>

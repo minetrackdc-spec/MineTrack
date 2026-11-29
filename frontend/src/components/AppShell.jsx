@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutGrid, LogOut, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import OfflineBanner from './OfflineBanner';
 import LanguageSwitcher from './LanguageSwitcher';
+import RouteContent from './RouteContent';
 
 /**
  * Coquille commune a tous les roles (maquette « Meetings ») :
@@ -22,6 +23,10 @@ export default function AppShell({ roleLabel, links, dock = [], fab, flushPaths 
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [location.pathname]);
 
   const isActive = (path) => location.pathname === path;
   const flush = flushPaths.includes(location.pathname);
@@ -82,7 +87,9 @@ export default function AppShell({ roleLabel, links, dock = [], fab, flushPaths 
 
       <main className={`mt-main${flush ? ' mt-main--flush' : ''}`}>
         <OfflineBanner />
-        {children ?? <Outlet />}
+        <RouteContent path={location.pathname}>
+          {children ?? <Outlet />}
+        </RouteContent>
       </main>
 
       <nav className="mt-dock" aria-label={t('app.main_nav')}>
