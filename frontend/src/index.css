@@ -1541,6 +1541,19 @@ a.mt-card:hover, button.mt-card:hover { box-shadow: var(--shadow-md); transform:
   .mt-main { padding: 1rem 1rem 7.5rem; }
   .mt-main--flush { padding: 0 0 7.5rem; }
 }
+
+@media (max-width: 420px) {
+  .mt-dock { gap: 8px; }
+  .mt-dock__pill { padding-inline: 6px; }
+  .mt-dock__item { width: clamp(44px, 13vw, 54px); }
+  .mt-fab { width: 52px; height: 52px; }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  /* WebKit otherwise zooms when a small editable field receives focus. */
+  input:is([type='text'], [type='email'], [type='password'], [type='search'], [type='number'], :not([type])),
+  textarea, select { font-size: 16px !important; }
+}
 /* Rangee de filtres (maquette : « + | All  Meetings  Birthdays ») */
 .mt-chips {
   display: flex; align-items: center; gap: 0.35rem; overflow-x: auto; scrollbar-width: none;

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MessageCircle, Send, X } from 'lucide-react';
 import './MineTrackAssistant.css';
 
@@ -7,6 +7,26 @@ export default function MineTrackAssistant({ role }) {
   const [message, setMessage] = useState('');
   const [exchange, setExchange] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const panel = dialog.current;
+    if (!open || !viewport || !panel) return;
+
+    function fitPanel() {
+      panel.style.setProperty('--assistant-viewport-top', `${viewport.offsetTop}px`);
+      panel.style.setProperty('--assistant-viewport-height', `${viewport.height}px`);
+    }
+
+    fitPanel();
+    viewport.addEventListener('resize', fitPanel);
+    viewport.addEventListener('scroll', fitPanel);
+    return () => {
+      viewport.removeEventListener('resize', fitPanel);
+      viewport.removeEventListener('scroll', fitPanel);
+    };
+  }, [open]);
 
   async function send(text, action) {
     const question = text.trim();
@@ -34,10 +54,13 @@ export default function MineTrackAssistant({ role }) {
 
   return (
     <>
-      <button className="btn btn-primary mt-assistant-launch" type="button" onClick={() => dialog.current.showModal()}>
+      <button className="btn btn-primary mt-assistant-launch" type="button" onClick={() => {
+        dialog.current.showModal();
+        setOpen(true);
+      }}>
         <MessageCircle size={19} aria-hidden="true" /> Assistant IA
       </button>
-      <dialog ref={dialog} className="mt-assistant" aria-labelledby="mt-assistant-title">
+      <dialog ref={dialog} className="mt-assistant" aria-labelledby="mt-assistant-title" onClose={() => setOpen(false)}>
         <header className="mt-assistant-header">
           <h2 id="mt-assistant-title">Assistant MineTrack</h2>
           <button className="btn btn-secondary" type="button" aria-label="Fermer l’assistant" onClick={() => dialog.current.close()}>
