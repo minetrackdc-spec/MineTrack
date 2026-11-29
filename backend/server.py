@@ -2,6 +2,7 @@
 Minetrack - Backend API Server (SQLite version)
 FastAPI + aiosqlite (no MongoDB required)
 """
+import asyncio
 import json
 import logging
 import os
@@ -29,6 +30,7 @@ from models import (
     PtoCreate, FaceExaminationCreate, GroundSupportCreate
 )
 import database
+from assistant import AssistantRequest, decide as decide_assistant_task
 from routers import operations
 from auth_utils import (
     hash_password, verify_password,
@@ -668,6 +670,40 @@ async def logout(request: Request, response: Response):
 @app.get("/api/auth/me")
 async def get_me(current_user: dict = Depends(get_current_user)):
     return current_user
+
+
+@app.post("/api/assistant")
+async def run_assistant(body: AssistantRequest, current_user: dict = Depends(get_current_user)):
+    can_view_users = current_user["role"] in {"admin", "supervisor"}
+    action = body.action
+    if action is None:
+        message = body.message.strip()
+        if not message:
+            raise HTTPException(status_code=422, detail="Saisissez une demande.")
+        user_bucket = f"assistant-user:{current_user['sub']}"
+        if not await _consume_auth_quota(user_bucket, 12, 3600) or not await _consume_auth_quota(
+            "assistant-project", 150, 3600
+        ):
+            raise HTTPException(status_code=429, detail="Limite de demandes IA atteinte. Réessayez plus tard.")
+        try:
+            decision = await asyncio.to_thread(decide_assistant_task, message, can_view_users)
+        except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError) as error:
+            logger.warning("Assistant gateway unavailable (%s)", type(error).__name__)
+            raise HTTPException(status_code=503, detail="L’IA est momentanément indisponible. Les raccourcis restent utilisables.") from None
+        if decision.action == "reply":
+            return {"reply": decision.reply.strip() or "Pouvez-vous préciser la tâche ?"}
+        action = decision.action
+
+    if action == "count_pending_users" and not can_view_users:
+        raise HTTPException(status_code=403, detail="Votre rôle ne donne pas accès aux demandes de compte.")
+    async with database.connect() as db:
+        if action == "count_pending_users":
+            async with db.execute("SELECT COUNT(*) FROM users WHERE status='pending'") as cursor:
+                count = (await cursor.fetchone())[0]
+            return {"reply": f"Demandes de compte en attente de validation : {count}."}
+        async with db.execute("SELECT COUNT(*) FROM pegs") as cursor:
+            count = (await cursor.fetchone())[0]
+        return {"reply": f"PEG enregistrés dans MineTrack : {count}."}
 
 
 @app.get("/api/supervisor/users")

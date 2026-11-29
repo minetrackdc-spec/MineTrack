@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './contexts/AuthContext';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
 import ProtectedRoute from './components/ProtectedRoute';
 
@@ -60,6 +60,12 @@ const GeologistMap       = lazy(() => import('./pages/geologist/GeologistMap'));
 const GeologistReport    = lazy(() => import('./pages/geologist/GeologistReport'));
 const GeologistProfile   = lazy(() => import('./pages/geologist/GeologistProfile'));
 const GeologistFaceExam  = lazy(() => import('./pages/geologist/GeologistFaceExam'));
+const MineTrackAssistant = lazy(() => import('./components/MineTrackAssistant'));
+
+function SignedInAssistant() {
+  const { user } = useAuth();
+  return user ? <MineTrackAssistant key={user.sub} role={user.role} /> : null;
+}
 
 function RouteFallback() {
   return <div style={{ padding: '2rem', opacity: 0.6 }}>Chargement…</div>;
@@ -172,6 +178,9 @@ export default function App() {
 
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
+            </Suspense>
+            <Suspense fallback={null}>
+              <SignedInAssistant />
             </Suspense>
           </ToastProvider>
       </AuthProvider>
