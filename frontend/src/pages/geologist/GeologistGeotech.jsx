@@ -119,7 +119,7 @@ export default function GeologistGeotech() {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
+      <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
         
         {/* Indicateurs */}
         <div style={{ background: 'var(--color-rock-2)', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -127,7 +127,7 @@ export default function GeologistGeotech() {
             📊 INDICATEURS STABILITÉ
           </h3>
           
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+          <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
             <div><label className="form-label">RMR (Rock Mass Rating)</label><input type="number" className="premium-input" defaultValue="68" /></div>
             <div><label className="form-label">Classe</label><input type="text" className="premium-input" defaultValue="II - Bon" disabled style={{ background: 'rgba(17,18,20,0.02)' }} /></div>
             
@@ -141,7 +141,7 @@ export default function GeologistGeotech() {
           </div>
 
           <h4 style={{ color: 'var(--color-info)', margin: '1rem 0 0 0', fontSize: '0.9rem' }}>Propriétés Mécaniques</h4>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+          <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
             <div><label className="form-label">GSI</label><input type="number" className="premium-input" defaultValue="65" /></div>
             <div><label className="form-label">Cohésion (MPa)</label><input type="number" className="premium-input" defaultValue="1.5" step="0.1" /></div>
             <div><label className="form-label">Angle frottement (°)</label><input type="number" className="premium-input" defaultValue="35" /></div>
@@ -166,7 +166,7 @@ export default function GeologistGeotech() {
             <h3 style={{ color: 'var(--color-white)', fontSize: '1rem', margin: '0 0 1rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <ShieldCheck size={18} color="var(--color-emerald)" /> SOUTÈNEMENT RECOMMANDÉ
             </h3>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
               <div style={{ gridColumn: '1 / -1' }}><label className="form-label">Type</label>
                 <select className="premium-input" style={{ width: '100%' }} value={support.support_type} onChange={e => updateSupport('support_type', e.target.value)}>
                   <option>Grillage + Boulons</option>
@@ -253,7 +253,7 @@ export default function GeologistGeotech() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                 <div style={{ background: '#f5f5f5', padding: '1rem', borderRadius: 'var(--radius-md)', color: '#111' }}>
                   <h4 style={{ color: '#666', margin: '0 0 0.5rem 0', fontSize: '0.8rem', textTransform: 'uppercase' }}>Classification du Massif</h4>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#555' }}>RMR:</span> <strong>68 (Classe II)</strong></div>

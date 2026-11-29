@@ -78,7 +78,7 @@ export default function GeologistReport() {
           <h3 style={{ color: 'var(--color-info)', fontSize: '1.1rem', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <CheckCircle size={18} /> RÉSUMÉ DE LA JOURNÉE
           </h3>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', background: 'var(--color-rock)', padding: '1.5rem', borderRadius: 'var(--radius-md)' }}>
+          <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', background: 'var(--color-rock)', padding: '1.5rem', borderRadius: 'var(--radius-md)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--color-rock-3)', paddingBottom: '0.5rem' }}>
               <span style={{ color: 'var(--color-stone)' }}>PEG visités</span>
               <span style={{ color: 'var(--color-white)', fontWeight: 700 }}>4</span>
@@ -139,7 +139,7 @@ export default function GeologistReport() {
           <h3 style={{ color: 'var(--color-emerald)', fontSize: '1.1rem', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Hammer size={18} /> STABILITÉ GÉNÉRALE
           </h3>
-          <div style={{ background: 'var(--color-rock)', padding: '1.5rem', borderRadius: 'var(--radius-md)', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem' }}>
+          <div className="mt-stack-on-phone" style={{ background: 'var(--color-rock)', padding: '1.5rem', borderRadius: 'var(--radius-md)', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem' }}>
             <div>
               <p style={{ color: 'var(--color-stone)', margin: '0 0 0.5rem 0', fontSize: '0.85rem' }}>RMR Moyen</p>
               <p style={{ color: 'var(--color-white)', margin: 0, fontSize: '1.5rem', fontWeight: 800 }}>68</p>

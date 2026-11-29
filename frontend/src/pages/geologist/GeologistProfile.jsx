@@ -30,7 +30,7 @@ export default function GeologistProfile() {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '2rem' }}>
+      <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '2rem' }}>
 
         {/* Identité */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>

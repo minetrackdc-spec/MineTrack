@@ -198,7 +198,7 @@ export default function GeologistMap() {
           
           <div style={{ background: 'var(--color-rock-2)', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '1.5rem' }}>
             <h3 style={{ color: 'var(--color-white)', fontSize: '1rem', margin: '0 0 1rem 0' }}>CONTROLES</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+            <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
               <button className="premium-button secondary" onClick={handleZoomIn}><ZoomIn size={16}/> Zoom +</button>
               <button className="premium-button secondary" onClick={handleZoomOut}><ZoomOut size={16}/> Zoom -</button>
               <button className="premium-button secondary" onClick={handleRotate}><Rotate3d size={16}/> Rotation</button>

@@ -83,7 +83,7 @@ export default function GeologistSamples() {
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+          <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
             <div>
               <label style={{ display: 'block', color: 'var(--color-stone)', fontSize: '0.85rem', marginBottom: '0.5rem' }}>PEG</label>
               <select className="premium-input" style={{ width: '100%' }}>
@@ -99,7 +99,7 @@ export default function GeologistSamples() {
 
           <div>
             <h4 style={{ color: 'var(--color-gold)', margin: '0 0 1rem 0', fontSize: '0.9rem', textTransform: 'uppercase' }}>COORDONNÉES PRÉCISES</h4>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '1rem' }}>
+            <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '1rem' }}>
               <div><label className="form-label">Latitude</label><input type="text" className="premium-input" defaultValue="-13.2456" /></div>
               <div><label className="form-label">Longitude</label><input type="text" className="premium-input" defaultValue="28.1234" /></div>
               <div><label className="form-label">Prof. (m)</label><input type="number" className="premium-input" defaultValue="12.5" /></div>
@@ -109,7 +109,7 @@ export default function GeologistSamples() {
 
           <div>
             <h4 style={{ color: 'var(--color-info)', margin: '0 0 1rem 0', fontSize: '0.9rem', textTransform: 'uppercase' }}>TYPE DE ROCHE</h4>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
               <div><label className="form-label">Type</label>
                 <select className="premium-input" style={{ width: '100%' }}><option>Pegmatite</option><option>Schiste</option></select>
               </div>

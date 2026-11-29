@@ -228,7 +228,7 @@ export default function SupervisorAlerts() {
         <h4 style={{ margin: '0 0 1.25rem 0', color: 'var(--color-chalk)', fontSize: '0.85rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <TrendingDown size={16} /> Statistiques
         </h4>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', textAlign: 'center' }}>
+        <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', textAlign: 'center' }}>
           {[
             { label: 'Total actives', value: visible.length, color: '#ef4444' },
             { label: 'Acquittées', value: Object.keys(acknowledged).length, color: '#10b981' },
