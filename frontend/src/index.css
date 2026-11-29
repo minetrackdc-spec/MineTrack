@@ -1423,6 +1423,19 @@ select.premium-input option { background: var(--color-rock-2); color: var(--colo
 .report-paper-fields > div { padding: 0.6rem 0; border-top: 1px solid #000; }
 .report-paper-fields dt { font-weight: bold; }
 .report-paper-fields dd { margin: 0.1rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.field-report-form { display: grid; gap: 1rem; margin-top: 1rem; }
+.field-report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: 0.75rem; }
+.field-report-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.field-report-photo { display: block; max-width: 100%; max-height: 90mm; margin: 0.75rem 0; object-fit: contain; break-inside: avoid; }
+
+@media print {
+  .report-print-overlay { position: static !important; display: block !important; padding: 0 !important; background: transparent !important; }
+  .report-print-overlay .print-modal,
+  .report-print-overlay .print-body { position: static !important; height: auto !important; max-height: none !important; max-width: none !important; overflow: visible !important; }
+  body:has(.report-print-overlay) :is(.mt-side, .mt-dock, .field-report-form, .mt-assistant-launch) { display: none !important; }
+  body:has(.report-print-overlay) :is(.mt-shell, .mt-main) { display: block !important; min-height: 0; padding: 0; }
+  .report-paper-fields > div { break-inside: avoid; }
+}
 
 /* En-tete degrade + salutation */
 .mt-hero { background: var(--color-hero); padding: 1.25rem 1.25rem 1.5rem; }
