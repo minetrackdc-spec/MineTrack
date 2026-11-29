@@ -10,7 +10,20 @@ async function generateGeotechPDF(elementId, filename) {
   ]);
   const el = document.getElementById(elementId);
   if (!el) throw new Error('Contenu introuvable');
-  const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+  const canvas = await html2canvas(el, {
+    scale: 2, useCORS: true, backgroundColor: '#ffffff',
+    onclone: (document) => {
+      const paper = document.getElementById(elementId);
+      paper.style.cssText += ';width:210mm;max-width:none;max-height:none;overflow:visible';
+    },
+  });
+  const context = canvas.getContext('2d');
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const gray = Math.round(0.299 * pixels.data[i] + 0.587 * pixels.data[i + 1] + 0.114 * pixels.data[i + 2]);
+    pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = gray;
+  }
+  context.putImageData(pixels, 0, 0);
   const imgData = canvas.toDataURL('image/png');
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageW = pdf.internal.pageSize.getWidth();
@@ -237,12 +250,12 @@ export default function GeologistGeotech() {
 
       {showModal && (
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '700px' }}>
-            <div className="modal-header" style={{ borderBottom: '1px solid var(--color-rock-3)', paddingBottom: '1rem' }}>
+          <div className="modal print-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '700px' }}>
+            <div className="modal-header no-print" style={{ borderBottom: '1px solid var(--color-rock-3)', paddingBottom: '1rem' }}>
               <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Hammer color="var(--color-emerald)"/> FICHE DE SUIVI GÉOTECHNIQUE</h3>
               <button onClick={() => setShowModal(false)} className="btn btn-ghost btn-icon"><X size={20}/></button>
             </div>
-            <div id="geotech-report-content" className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', background: '#fff', color: '#222', padding: '1.5rem' }}>
+            <div id="geotech-report-content" className="modal-body print-body report-paper" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', background: '#fff', color: '#222', padding: '1.5rem' }}>
               
               <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #ddd', paddingBottom: '0.5rem' }}>
                 <div>
@@ -293,7 +306,7 @@ export default function GeologistGeotech() {
               )}
 
             </div>
-            <div className="modal-footer" style={{ borderTop: '1px solid var(--color-rock-3)', paddingTop: '1rem', display: 'flex', gap: '0.75rem' }}>
+            <div className="modal-footer no-print" style={{ borderTop: '1px solid var(--color-rock-3)', paddingTop: '1rem', display: 'flex', gap: '0.75rem' }}>
               <button className="premium-button" disabled={isDownloading} onClick={handleDownloadGeotechPDF}>
                 {isDownloading ? 'Génération...' : <><Download size={16}/> TÉLÉCHARGER PDF</>}
               </button>

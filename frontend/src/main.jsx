@@ -9,17 +9,9 @@ import { initAnalytics } from './utils/analytics'
 initAnalytics()
 
 // Mode offline réel : cache l'app shell pour un chargement sans réseau après la 1ère visite.
-// IMPORTANT : un nouveau SW (nouvelle version déployée) doit recharger la page tout seul,
-// sinon un onglet resté ouvert continue d'afficher l'ancien JS indéfiniment (piège vécu :
-// écran de login obsolète qui "ne change jamais" malgré les mises à jour du code).
+// L'activation d'un service worker ne doit pas interrompre un formulaire ou une navigation.
+// Un chargement de page défaillant propose une actualisation explicite dans RouteContent.
 if ('serviceWorker' in navigator) {
-  let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloaded) return;
-    reloaded = true;
-    window.location.reload();
-  });
-
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then((reg) => {
       // Vérifie une éventuelle nouvelle version à chaque chargement de page.
