@@ -234,6 +234,13 @@ class Writer {
       else if (b.type === 'list') this.list(b.items || []);
       else if (b.type === 'table') this.table(b);
       else if (b.type === 'signatures') this.signatures(b.roles || []);
+      else if (b.type === 'photo') {
+        const { width, height } = this.doc.getImageProperties(b.data);
+        const ratio = Math.min(CONTENT_W / width, 100 / height);
+        this.ensure(height * ratio + 5);
+        this.doc.addImage(b.data, 'JPEG', M_LEFT, this.y, width * ratio, height * ratio);
+        this.y += height * ratio + 5;
+      }
       else if (b.type === 'sub') {
         sub += 1;
         this.heading(`${num}.${sub}`, b.title, 2);
