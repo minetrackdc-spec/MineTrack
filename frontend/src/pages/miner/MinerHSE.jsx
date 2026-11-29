@@ -73,7 +73,7 @@ export default function MinerHSE() {
 
       <div style={{ background: '#FFFFFF', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '1.5rem' }}>
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+          <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
             <div className="form-group">
               <label className="form-label" htmlFor="hse-peg">PEG / Front</label>
               <input id="hse-peg" type="text" name="peg_id" className="form-input" placeholder="Ex : 10L-XC5SS" required />
@@ -87,7 +87,7 @@ export default function MinerHSE() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+          <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
             <div className="form-group">
               <label className="form-label" htmlFor="hse-boss">Shift boss</label>
               <input id="hse-boss" type="text" name="shift_boss" className="form-input" placeholder="Nom du chef de poste" required />
@@ -100,7 +100,7 @@ export default function MinerHSE() {
 
           <div>
             <span className="form-label" style={{ marginBottom: '0.5rem', display: 'block' }}>Relevés gaz (GDI)</span>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
+            <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
               <div><label className="form-label" htmlFor="hse-ch4" style={{ fontSize: '0.75rem' }}>CH4 (%)</label><input id="hse-ch4" type="number" step="0.1" min="0" name="gas_ch4" className="form-input" defaultValue="0" /></div>
               <div><label className="form-label" htmlFor="hse-co" style={{ fontSize: '0.75rem' }}>CO (ppm)</label><input id="hse-co" type="number" min="0" name="gas_co" className="form-input" defaultValue="0" /></div>
               <div><label className="form-label" htmlFor="hse-o2" style={{ fontSize: '0.75rem' }}>O2 (%)</label><input id="hse-o2" type="number" step="0.1" min="0" name="gas_o2" className="form-input" defaultValue="20.9" /></div>

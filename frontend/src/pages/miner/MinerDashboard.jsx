@@ -44,7 +44,7 @@ export default function MinerDashboard() {
       </div>
 
       {/* Stats */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.25rem' }}>
+      <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.25rem' }}>
         {stats.map(({ label, value, color, icon: Icon, sub }) => (
           <div key={label} style={{ background: 'var(--color-rock-2)', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '1.5rem', display: 'flex', alignItems: 'center', gap: '1.25rem', transition: 'transform 0.2s' }}>
             <div style={{ width: '52px', height: '52px', borderRadius: '14px', background: `color-mix(in srgb, ${color} 15%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -62,7 +62,7 @@ export default function MinerDashboard() {
       {/* Actions Grid */}
       <div>
         <h3 style={{ color: 'var(--color-stone)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 700, margin: '0 0 1rem 0' }}>Actions Disponibles</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
+        <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
           {actions.map(({ to, label, icon: Icon, color, desc }) => (
             <Link key={to} to={to} style={{ textDecoration: 'none' }}>
               <div style={{ background: 'var(--color-rock-2)', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', cursor: 'pointer', transition: 'all 0.2s ease', borderTop: `3px solid ${color}` }}
@@ -106,9 +106,9 @@ export default function MinerDashboard() {
             { name: '10L-XC5SS', activity: 'Forage', progress: 71, color: 'var(--color-info)' },
             { name: '11L-FWS',   activity: 'Soutènement', progress: 100, color: 'var(--color-emerald)' },
           ].map(peg => (
-            <div key={peg.name} style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <span style={{ color: 'var(--color-white)', fontWeight: 700, width: '110px', flexShrink: 0 }}>{peg.name}</span>
-              <span style={{ color: 'var(--color-stone)', fontSize: '0.8rem', width: '110px', flexShrink: 0 }}>{peg.activity}</span>
+            <div className="mt-wrap-on-phone" key={peg.name} style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <span style={{ color: 'var(--color-white)', fontWeight: 700, flex: '0 1 7rem' }}>{peg.name}</span>
+              <span style={{ color: 'var(--color-stone)', fontSize: '0.8rem', flex: '0 1 7rem' }}>{peg.activity}</span>
               <div style={{ flex: 1, background: 'rgba(17,18,20,0.08)', height: '10px', borderRadius: '5px', overflow: 'hidden' }}>
                 <div style={{ width: `${peg.progress}%`, height: '100%', background: peg.color, borderRadius: '5px', transition: 'width 1s ease' }} />
               </div>

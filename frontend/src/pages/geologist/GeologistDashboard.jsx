@@ -71,7 +71,7 @@ export default function GeologistDashboard() {
           <Activity size={18} color="var(--color-emerald)" />
           KPI GÉOLOGIQUES
         </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '1rem' }}>
+        <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '1rem' }}>
           {kpis.map((kpi, idx) => (
             <div key={idx} style={{ 
               background: 'var(--color-rock-2)', border: '1px solid var(--color-rock-3)', 
@@ -92,7 +92,7 @@ export default function GeologistDashboard() {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '2rem' }}>
+      <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '2rem' }}>
         
         {/* Actions Rapides */}
         <div>
