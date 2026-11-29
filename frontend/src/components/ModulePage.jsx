@@ -68,7 +68,9 @@ export default function ModulePage({
       setForm(defaultForm);
       fetchItems();
     } catch (err) {
-      toast(err.response?.data?.detail || 'Erreur lors de la création', 'error');
+      const detail = err.response?.data?.detail;
+      const message = !err.isAxiosError ? err.message : detail;
+      toast(typeof message === 'string' && message ? message : 'Erreur lors de la création', 'error');
     } finally {
       setSubmitting(false);
     }
