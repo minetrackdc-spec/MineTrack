@@ -109,7 +109,7 @@ export default function ModulePage({
           <button className="btn btn-secondary" onClick={fetchItems}>
             <RefreshCw size={15} /> {t('module.refresh')}
           </button>
-          <button className="btn btn-primary" onClick={() => { setForm(defaultForm); setShowModal(true); }}>
+          <button className="btn btn-soft-orange" onClick={() => { setForm(defaultForm); setShowModal(true); }}>
             <Plus size={15} /> {t('module.add')}
           </button>
         </div>

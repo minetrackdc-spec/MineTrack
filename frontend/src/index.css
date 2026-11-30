@@ -469,6 +469,16 @@ code, pre, .mono {
   transform: translateY(-1px);
 }
 
+.btn-soft-orange {
+  background: var(--color-ore-soft);
+  color: var(--color-on-ore);
+  border-color: var(--color-ore-light);
+}
+
+.btn-soft-orange:hover:not(:disabled) {
+  background: var(--color-ore-light);
+}
+
 .btn-secondary {
   background: var(--color-rock-3);
   color: var(--color-chalk);
