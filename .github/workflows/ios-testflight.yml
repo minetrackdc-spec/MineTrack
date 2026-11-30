@@ -13,7 +13,7 @@ jobs:
   upload:
     if: github.repository == 'minetrackdc-spec/MineTrack'
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: ios
@@ -66,3 +66,11 @@ jobs:
           xcodebuild -exportArchive -archivePath "$signing_dir/MineTrack.xcarchive" \
             -exportOptionsPlist "$export_options" -exportPath "$signing_dir/export" \
             "${auth_args[@]}"
+      - name: Wait for Apple and distribute to internal testers
+        timeout-minutes: 40
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ASC_INTERNAL_GROUP_ID: ${{ vars.ASC_INTERNAL_GROUP_ID }}
+        run: node distribute-testflight.mjs
