@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Eye, EyeOff, Loader2, WifiOff } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import LanguageSwitcher from '../components/LanguageSwitcher';
+import api from '../api';
 
 function PasswordField({ id, ...props }) {
   const { t } = useTranslation();
@@ -100,6 +101,9 @@ box-shadow:0 6px 16px rgba(238, 155, 95,.22);cursor:pointer;transition:filter .1
 .login__notice{margin:1rem 0 0;padding:.75rem .9rem;border-radius:12px;background:#E7F7EF;color:#047857;font-size:.85rem}
 .login__form select{width:100%;padding:.75rem .9rem;border:1px solid transparent;border-radius:12px;background:#F7F8FA;color:var(--txt);font:inherit;font-size:.95rem}
 .login__form{display:grid;gap:.4rem}
+.login__provider{display:flex;justify-content:center;align-items:center;min-height:44px;margin-top:.85rem;
+border:1px solid var(--line);border-radius:12px;color:var(--txt);background:var(--panel);font-weight:600}
+.login__provider:hover,.login__provider:focus-visible{color:var(--txt);border-color:var(--ore)}
 .login__form label{font-size:.8rem;color:var(--muted);margin-top:.35rem}
 .login__form input{width:100%;padding:.75rem .9rem;border:1px solid transparent;border-radius:12px;background:#F7F8FA;color:var(--txt);font:inherit;font-size:.95rem;outline:none}
 .login__form input:focus{background:#fff;border-color:var(--ore);box-shadow:0 0 0 3px rgba(238,155,95,.2)}
@@ -122,6 +126,20 @@ box-shadow:0 6px 16px rgba(238, 155, 95,.22);cursor:pointer;transition:filter .1
 export default function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [googleAvailable, setGoogleAvailable] = useState(false);
+  const oauthError = new URLSearchParams(window.location.search).get('oauth_error');
+
+  useEffect(() => {
+    let active = true;
+    const agent = navigator.userAgent;
+    // Google rejects sign-in embedded in the current iOS WKWebView.
+    if (!(/iPhone|iPad|iPod|Macintosh/.test(agent) && /Mobile\//.test(agent) && !/Safari\//.test(agent))) {
+      api.get('/auth/oauth/providers').then(({ data }) => {
+        if (active) setGoogleAvailable(data.google === true);
+      }).catch(() => {});
+    }
+    return () => { active = false; };
+  }, []);
   const { login, register } = useAuth();
 
   const [mode, setMode] = useState('login'); // 'login' | 'signup'
@@ -255,6 +273,12 @@ export default function LoginPage() {
                   {busy && <Loader2 size={18} className="login__spin" />} {busy ? t('login.submitting') : t('login.submit')}
                 </button>
               </form>
+              {googleAvailable && (
+                <a className="login__provider" href="/api/auth/oauth/google">{t('googleAuth.button')}</a>
+              )}
+              {oauthError && <p className="login__error" role="alert">
+                {t(oauthError === 'account' ? 'googleAuth.account' : 'googleAuth.failed')}
+              </p>}
             </>
           ) : (
             <form className="login__form" onSubmit={submitSignup}>
