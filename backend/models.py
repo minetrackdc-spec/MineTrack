@@ -1,5 +1,5 @@
-from pydantic import BaseModel, Field, ConfigDict
-from typing import Optional, List
+from pydantic import BaseModel, Field, ConfigDict, StringConstraints
+from typing import Annotated, List, Optional
 from datetime import datetime
 import uuid
 
@@ -205,6 +205,11 @@ class HSEChecklistCreate(BaseModel):
     gas_o2: Optional[float] = None
     reentry_minutes: Optional[int] = None
 
+BreakdownPhoto = Annotated[str, StringConstraints(
+    max_length=400_000, pattern=r"^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$"
+)]
+
+
 class EquipmentPanneCreate(BaseModel):
     equipment_id: str
     issue_type: str
@@ -213,6 +218,7 @@ class EquipmentPanneCreate(BaseModel):
     reported_by: Optional[str] = None
     status: str = "open"
     photo: Optional[str] = None
+    photos: list[BreakdownPhoto] = Field(default_factory=list, max_length=3)
 
 class MiniReportCreate(BaseModel):
     shift: str

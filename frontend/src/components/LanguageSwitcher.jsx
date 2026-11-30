@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
 import { Globe, ChevronDown } from 'lucide-react';
-import { ensureLocaleLoaded } from '../i18n';
 
 // Meme liste et meme ordre partout (connexion, barre laterale, menu mobile).
 const LANGUAGES = [
@@ -25,12 +24,6 @@ export default function LanguageSwitcher({ variant, className = '', style }) {
   const code = (i18n.language || i18n.resolvedLanguage || 'fr').slice(0, 2);
   const current = LANGUAGES.find((l) => l.code === code) || LANGUAGES[0];
 
-  const changeLanguage = async (next) => {
-    await ensureLocaleLoaded(next);
-    i18n.changeLanguage(next);
-    try { localStorage.setItem('i18nextLng', next); } catch { /* stockage indisponible */ }
-  };
-
   return (
     <label className={`lang-bubble${variant === 'block' ? ' lang-bubble--block' : ''} ${className}`.trim()} style={style}>
       <Globe size={17} strokeWidth={1.8} aria-hidden="true" />
@@ -39,7 +32,7 @@ export default function LanguageSwitcher({ variant, className = '', style }) {
       <select
         aria-label={t('login.choose_language')}
         value={current.code}
-        onChange={(e) => changeLanguage(e.target.value)}
+        onChange={(e) => i18n.changeLanguage(e.target.value)}
       >
         {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
       </select>

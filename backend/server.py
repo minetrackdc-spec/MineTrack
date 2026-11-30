@@ -350,6 +350,7 @@ TABLES = {
             reported_by TEXT,
             status TEXT DEFAULT 'open',
             photo TEXT,
+            photos TEXT,
             created_at TEXT,
             created_by TEXT
         )
@@ -390,6 +391,8 @@ def row_to_dict(row, cursor):
             d['coordinates'] = json.loads(d['coordinates'])
         except Exception:
             pass
+    if 'photos' in d:
+        d['photos'] = json.loads(d['photos']) if d['photos'] else []
     return d
 
 
@@ -447,6 +450,7 @@ async def ensure_db():
         await db.commit()
     # Migrations : colonnes ajoutees apres coup (bases deja creees).
     await _add_columns([
+        ("equipment_pannes", "photos", "TEXT"),
         ("users", "status", "TEXT DEFAULT 'active'"),
         ("hse_checklists", "shift_boss", "TEXT"),
         ("hse_checklists", "pic", "TEXT"),
@@ -987,11 +991,15 @@ def make_generic_routes(route_name: str, table: str, ModelClass, fields: list):
         "pto": MANAGERS,
     }.get(route_name, get_current_user)
     manage_access = write_access if route_name == "financial" else MANAGERS
+    list_columns = (
+        "id, equipment_id, issue_type, description, reported_date, reported_by, status, created_at, created_by"
+        if table == "equipment_pannes" else "*"
+    )
 
     @app.get(f"/api/{route_name}")
     async def list_items(current_user: dict = Depends(read_access)):
         async with database.connect() as db:
-            async with db.execute(f"SELECT * FROM {table} ORDER BY created_at DESC LIMIT 200") as cur:
+            async with db.execute(f"SELECT {list_columns} FROM {table} ORDER BY created_at DESC LIMIT 200") as cur:
                 rows = await cur.fetchall()
                 return rows_to_list(rows, cur)
 
@@ -1000,7 +1008,7 @@ def make_generic_routes(route_name: str, table: str, ModelClass, fields: list):
         uid = str(uuid.uuid4())
         now = datetime.now(timezone.utc).isoformat()
         data = body.model_dump()
-        values = [uid] + [data.get(f) for f in fields] + [now, current_user.get("email")]
+        values = [uid] + [json.dumps(data[f]) if f == "photos" else data.get(f) for f in fields] + [now, current_user.get("email")]
         placeholders = ",".join("?" for _ in range(len(values)))
         cols = "id," + ",".join(fields) + ",created_at,created_by"
         async with database.connect() as db:
@@ -1040,6 +1048,8 @@ def make_generic_routes(route_name: str, table: str, ModelClass, fields: list):
             except ValidationError as error:
                 raise HTTPException(status_code=422, detail="Valeurs de mise à jour invalides") from error
             updates = {field: validated[field] for field in updates}
+            if "photos" in updates:
+                updates["photos"] = json.dumps(updates["photos"])
             if table == "hse_checklists":
                 updates.update(status="pending", reviewed_by=None, reviewed_at=None)
             set_clause = ", ".join(f"{key}=?" for key in updates)
@@ -1077,7 +1087,7 @@ MODULES_CONFIG = [
      ["peg_id", "shift", "date", "face_safe", "ventilation_ok", "gas_checked", "water_sprayed", "supports_ok", "notes",
       "shift_boss", "pic", "gas_ch4", "gas_co", "gas_o2", "reentry_minutes"]),
     ("equipment-pannes", "equipment_pannes", EquipmentPanneCreate,
-     ["equipment_id", "issue_type", "description", "reported_date", "reported_by", "status", "photo"]),
+     ["equipment_id", "issue_type", "description", "reported_date", "reported_by", "status", "photo", "photos"]),
     ("mini-reports", "mini_reports", MiniReportCreate,
      ["shift", "date", "peg_id", "weather_conditions", "safety_summary", "production_summary", "issues_encountered", "submitted_by"]),
     ("pto", "pto", PtoCreate,
@@ -1140,7 +1150,11 @@ async def supervisor_alerts(current_user: dict = Depends(MANAGERS)):
     async with database.connect() as db:
         async with db.execute("SELECT * FROM incidents WHERE severity='high' OR severity='critical' ORDER BY created_at DESC LIMIT 20") as cur:
             incidents = rows_to_list(await cur.fetchall(), cur)
-        async with db.execute("SELECT * FROM equipment_pannes WHERE status='open' ORDER BY created_at DESC LIMIT 20") as cur:
+        async with db.execute(
+            "SELECT id, equipment_id, issue_type, description, reported_date, "
+            "reported_by, status, created_at, created_by "
+            "FROM equipment_pannes WHERE status='open' ORDER BY created_at DESC LIMIT 20"
+        ) as cur:
             pannes = rows_to_list(await cur.fetchall(), cur)
     return {"incidents": incidents, "pannes": pannes}
 
