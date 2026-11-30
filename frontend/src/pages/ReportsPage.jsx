@@ -1,6 +1,7 @@
+import './ReportsPage.css';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileBarChart2, BarChart2, ShieldAlert, DollarSign, Factory, Download, Loader2 } from 'lucide-react';
+import { FileBarChart2, ShieldAlert, DollarSign, Factory, Download, Loader2 } from 'lucide-react';
 import { reportsAPI } from '../api';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { useToast } from '../contexts/ToastContext';
@@ -193,7 +194,7 @@ export default function ReportsPage() {
           <p>{t('reports.subtitle')}</p>
         </div>
         <button 
-          className="btn btn-primary" 
+          className="btn btn-soft-orange"
           onClick={exportPDF}
           disabled={isExporting}
         >
@@ -202,40 +203,32 @@ export default function ReportsPage() {
         </button>
       </div>
 
-      <div style={{ padding: '1rem', background: 'var(--color-rock)', borderRadius: 'var(--radius-lg)' }}>
+      <div>
         {/* Top Summary KPIs */}
-        <div className="kpi-grid mb-6">
+        <div className="reports-metrics mb-6">
           {[
             {
               label: t('reports.total_pegs'), value: summary?.pegs_summary?.total ?? 0,
-              color: 'var(--color-ore)', bg: 'rgba(238, 155, 95,0.12)'
             },
             {
               label: t('reports.total_tonnage'),
               value: `${(summary?.production_summary?.total_tonnage || 0).toLocaleString('fr-FR')} t`,
-              color: 'var(--color-gold)', bg: 'rgba(245,158,11,0.12)'
             },
             {
               label: t('reports.total_volume'),
               value: `${(summary?.production_summary?.total_volume_m3 || 0).toLocaleString('fr-FR')} m³`,
-              color: 'var(--color-sapphire)', bg: 'rgba(59,130,246,0.12)'
             },
             {
               label: t('kpi.hse_incidents'),
               value: summary?.safety_summary?.total_incidents ?? 0,
-              color: 'var(--color-ruby)', bg: 'rgba(239,68,68,0.12)'
             },
             {
               label: t('reports.total_expenses'),
               value: `$${(summary?.financial_summary?.total_expenditure || 0).toLocaleString('fr-FR')}`,
-              color: 'var(--color-emerald)', bg: 'rgba(16,185,129,0.12)'
             },
           ].map(kpi => (
-            <div key={kpi.label} className="kpi-card" style={{ '--kpi-color': kpi.color }}>
-              <div className="kpi-icon" style={{ background: kpi.bg }}>
-                <BarChart2 size={22} style={{ color: kpi.color }} />
-              </div>
-              <div className="kpi-value" style={{ color: kpi.color, fontSize: '1.6rem' }}>{kpi.value}</div>
+            <div key={kpi.label} className="reports-metric">
+              <div className="kpi-value">{kpi.value}</div>
               <div className="kpi-label">{kpi.label}</div>
             </div>
           ))}
@@ -248,6 +241,7 @@ export default function ReportsPage() {
               <h3 className="card-title">{t('reports.pegs_by_status')}</h3>
             </div>
             <div className="card-body">
+              {pegsByStatus.some(item => item.value > 0) ? (<>
               <ResponsiveContainer width="100%" height={200}>
                 <PieChart>
                   <Pie data={pegsByStatus} cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={4} dataKey="value">
@@ -264,6 +258,7 @@ export default function ReportsPage() {
                   </span>
                 ))}
               </div>
+              </>) : <p className="reports-empty">{t('module.empty')}</p>}
               <AnalysisBlock text={getAnalysisText('pegs', summary, t)} />
             </div>
           </div>

@@ -1,0 +1,33 @@
+.reports-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.65rem 1rem;
+  padding: 0.75rem 0.9rem;
+  background: var(--color-rock-2);
+  border: 1px solid var(--color-rock-4);
+  border-radius: var(--radius-md);
+}
+
+.reports-metric {
+  min-width: 0;
+}
+
+.reports-metric .kpi-value {
+  color: var(--color-white);
+  font-size: clamp(1.05rem, 4vw, 1.55rem);
+  overflow-wrap: anywhere;
+}
+
+.reports-metric .kpi-label { overflow-wrap: anywhere; }
+
+.reports-empty {
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-soft);
+  color: var(--color-ash);
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .reports-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
