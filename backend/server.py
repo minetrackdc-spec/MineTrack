@@ -8,7 +8,7 @@ import logging
 import os
 import uuid
 import aiosqlite
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from contextlib import asynccontextmanager
 from typing import Optional
@@ -822,12 +822,13 @@ async def health():
 @app.get("/api/dashboard/stats")
 async def dashboard_stats(current_user: dict = Depends(DASHBOARD_READERS)):
     async with database.connect() as db:
+        today = datetime.now(timezone.utc).date().isoformat()
         async def count(table, where="1=1"):
             async with db.execute(f"SELECT COUNT(*) FROM {table} WHERE {where}") as c:
                 return (await c.fetchone())[0]
 
-        async def scalar(sql):
-            async with db.execute(sql) as c:
+        async def scalar(sql, parameters=()):
+            async with db.execute(sql, parameters) as c:
                 r = await c.fetchone()
                 return r[0] or 0 if r else 0
 
@@ -856,6 +857,7 @@ async def dashboard_stats(current_user: dict = Depends(DASHBOARD_READERS)):
             },
             "production": {
                 "total_tonnage": round(await scalar("SELECT SUM(tonnage) FROM production"), 2),
+                "today_tonnage": round(await scalar("SELECT SUM(tonnage) FROM production WHERE date=?", (today,)), 2),
             },
             "labor": {
                 "total": await count("labor"),
@@ -872,7 +874,11 @@ async def dashboard_stats(current_user: dict = Depends(DASHBOARD_READERS)):
 @app.get("/api/dashboard/charts")
 async def dashboard_charts(current_user: dict = Depends(DASHBOARD_READERS)):
     async with database.connect() as db:
-        async with db.execute("SELECT date, SUM(tonnage) as tonnage FROM production GROUP BY date ORDER BY date DESC LIMIT 14") as c:
+        today = datetime.now(timezone.utc).date()
+        async with db.execute(
+            "SELECT date, SUM(tonnage) FROM production WHERE date BETWEEN ? AND ? GROUP BY date ORDER BY date DESC",
+            ((today - timedelta(days=29)).isoformat(), today.isoformat()),
+        ) as c:
             prod = [{"date": r[0], "tonnage": r[1]} for r in await c.fetchall()]
 
         async with db.execute("SELECT type, COUNT(*) FROM hse GROUP BY type") as c:

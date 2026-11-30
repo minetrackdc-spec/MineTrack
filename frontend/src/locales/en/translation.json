@@ -125,6 +125,7 @@
     "analysis_pegs": "Concession (Peg) progress shows a completion rate of {{completionRate}}%. Currently, {{active}} zone(s) remain in active exploration or mining phases. Spatial site organization closely follows the mining development plan."
   },
   "dashboard": {
+    "welcome": "Welcome, {{name}}",
     "title": "Global Overview",
     "subtitle": "Real-time tracking of key indicators",
     "prod_trend": "Production Trend (30 days)",
@@ -145,7 +146,7 @@
   },
   "kpi": {
     "pegs_active": "Active Pegs",
-    "tonnage": "Tonnage (24h)",
+    "tonnage": "Today’s tonnage",
     "hse_incidents": "HSE Incidents",
     "arsp_ratio": "National Ratio"
   },

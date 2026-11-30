@@ -10,6 +10,7 @@
   /* Orange pale (moins concentre que l'ancien #EE9B5F) */
   --color-ore: #EE9B5F;          /* Fonds d'accent : boutons, bouton d'action, barres */
   --color-ore-light: #F6C29A;
+  --color-ore-soft: #FFF1E6;
   --color-ore-dark: #A65218;     /* Accent en TEXTE sur fond clair (contraste >= 4.5) */
   --color-ore-glow: rgba(238, 155, 95, 0.18);
   --color-on-ore: #3F1F08;       /* Texte / icones poses sur un fond orange pale */
@@ -18,7 +19,7 @@
      pour que toutes les pages basculent d'un coup.
      rock = surfaces (fond -> bordures), stone/ash = textes secondaires,
      chalk = texte courant, white = titres (quasi noir). */
-  --color-rock: #F2F3F5;         /* Fond de page */
+  --color-rock: #FFFFFF;         /* Fond de page */
   --color-rock-2: #FFFFFF;       /* Cartes, sidebar, modales */
   --color-rock-3: #ECEDF0;       /* Bordures, survols */
   --color-rock-4: #DCDEE2;       /* Bordures marquees */
@@ -29,7 +30,7 @@
   --color-white: #111214;        /* Titres */
 
   --color-surface-soft: #F7F8FA; /* Champs, zones internes */
-  --color-hero: linear-gradient(160deg, #FFE3CC 0%, #FFF1E2 38%, #F2F3F5 78%);
+  --color-hero: linear-gradient(150deg, var(--color-ore-light) 0%, var(--color-ore-soft) 62%, var(--color-rock) 100%);
 
   --color-gold: #F59E0B;
   --color-emerald: #10B981;
@@ -1399,7 +1400,7 @@ select.premium-input option { background: var(--color-rock-2); color: var(--colo
   color: var(--color-ash); font-weight: 500; font-size: 0.92rem; text-decoration: none; transition: var(--transition);
 }
 .mt-side__link:hover { background: var(--color-surface-soft); color: var(--color-white); }
-.mt-side__link.is-active { background: #FFF1E6; color: var(--color-ore-dark); }
+.mt-side__link.is-active { background: var(--color-ore-soft); color: var(--color-on-ore); }
 .mt-side__count {
   margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 9999px; text-align: center;
   font-size: 0.7rem; font-weight: 600; line-height: 20px; background: var(--color-ruby); color: #fff;
@@ -1452,9 +1453,9 @@ select.premium-input option { background: var(--color-rock-2); color: var(--colo
   position: absolute; top: 9px; right: 10px; width: 9px; height: 9px; border-radius: 50%;
   background: var(--color-ore); border: 2px solid #fff;
 }
-.mt-hero__date { font-size: 0.95rem; color: var(--color-stone); margin: 0 0 0.2rem; }
+.mt-hero__date { font-size: 0.95rem; color: var(--color-ash); margin: 0 0 0.2rem; }
 .mt-hero__title { font-size: 2.15rem; line-height: 1.12; font-weight: 500; letter-spacing: -0.03em; color: var(--color-white); margin: 0; }
-.mt-hero__title span { display: block; color: var(--color-stone); }
+.mt-hero__title span { display: block; color: var(--color-on-ore); }
 
 .mt-body { padding: 0 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; }
 .mt-hero + .mt-body { margin-top: -0.25rem; }
@@ -1534,7 +1535,7 @@ a.mt-card:hover, button.mt-card:hover { box-shadow: var(--shadow-md); transform:
   color: var(--color-white); background: transparent; border: 0; cursor: pointer; text-decoration: none; transition: var(--transition);
 }
 .mt-dock__item:hover { background: var(--color-surface-soft); }
-.mt-dock__item.is-active { color: var(--color-ore); }
+.mt-dock__item.is-active { background: var(--color-ore-soft); color: var(--color-ore-dark); }
 .mt-dock__item .mt-round__dot { top: 10px; right: 14px; }
 .mt-dock__action { background: var(--color-ore-light); color: var(--color-on-ore); }
 .mt-dock__action:hover { background: var(--color-ore); color: var(--color-on-ore); }

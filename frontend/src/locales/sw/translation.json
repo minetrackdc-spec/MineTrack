@@ -123,6 +123,7 @@
     "analysis_pegs": "Hali ya maendeleo ya maeneo ya madini (Pegs) inaonyesha kiwango cha ukamilishaji cha {{completionRate}}%. Kwa sasa, maeneo {{active}} yanabaki katika awamu ya ugunduzi au uzalishaji unaofanya kazi. Mpangilio wa maeneo ya kazi unafuata kwa uaminifu mpango wa maendeleo ya madini."
   },
   "dashboard": {
+    "welcome": "Karibu, {{name}}",
     "title": "Muhtasari wa Jumla",
     "subtitle": "Ufuatiliaji wa wakati halisi wa viashiria",
     "prod_trend": "Mwelekeo wa Uzalishaji (siku 30)",
@@ -143,7 +144,7 @@
   },
   "kpi": {
     "pegs_active": "Pegs zinazofanya kazi",
-    "tonnage": "Tani (saa 24)",
+    "tonnage": "Tani za leo",
     "hse_incidents": "Matukio ya HSE",
     "arsp_ratio": "Uwiano wa Kitaifa"
   },
