@@ -5,6 +5,8 @@ import PageHero from '../../components/PageHero';
 
 // Styles propres a la page ; cartes, champs et boutons viennent de index.css (.mt-*).
 const CSS = `
+.adm .mt-hero + .mt-body{margin-top:1rem}
+.adm .mt-chips{flex-wrap:wrap;gap:.45rem;margin-inline:0;padding-inline:0;overflow:visible}
 .adm__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.85rem}
 .adm .mt-btn{margin-top:1.1rem}
 .adm__table{margin-top:1.5rem}
