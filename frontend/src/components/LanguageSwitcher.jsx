@@ -1,5 +1,6 @@
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Globe, ChevronDown } from 'lucide-react';
+import { Check, Globe, ChevronDown } from 'lucide-react';
 
 // Meme liste et meme ordre partout (connexion, barre laterale, menu mobile).
 const LANGUAGES = [
@@ -11,31 +12,42 @@ const LANGUAGES = [
   { code: 'lu', label: 'Tshiluba' },
 ];
 
-/**
- * Bulle de changement de langue.
- * Toute la bulle est cliquable : un <select> natif transparent la recouvre,
- * ce qui ouvre la liste systeme (pratique au doigt sur telephone) et reste
- * accessible au clavier et aux lecteurs d'ecran.
- *
- * variant="block" : pleine largeur (barre laterale, menu mobile).
- */
 export default function LanguageSwitcher({ variant, className = '', style }) {
   const { t, i18n } = useTranslation();
+  const details = useRef(null);
+  const trigger = useRef(null);
   const code = (i18n.language || i18n.resolvedLanguage || 'fr').slice(0, 2);
   const current = LANGUAGES.find((l) => l.code === code) || LANGUAGES[0];
 
+  function close() {
+    details.current.open = false;
+    trigger.current.focus({ preventScroll: true });
+  }
+
   return (
-    <label className={`lang-bubble${variant === 'block' ? ' lang-bubble--block' : ''} ${className}`.trim()} style={style}>
-      <Globe size={17} strokeWidth={1.8} aria-hidden="true" />
-      <span className="lang-bubble__label">{current.label}</span>
-      <ChevronDown size={16} strokeWidth={2} aria-hidden="true" className="lang-bubble__chev" />
-      <select
-        aria-label={t('login.choose_language')}
-        value={current.code}
-        onChange={(e) => i18n.changeLanguage(e.target.value)}
-      >
-        {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
-      </select>
-    </label>
+    <details ref={details} className={`language-picker${variant === 'block' ? ' language-picker--block' : ''} ${className}`.trim()}
+      style={style} onKeyDown={event => {
+        if (event.key === 'Escape' && details.current.open) {
+          event.stopPropagation();
+          close();
+        }
+      }}>
+      <summary ref={trigger} className="lang-bubble" aria-label={`${t('login.choose_language')} · ${current.label}`}>
+        <Globe size={17} strokeWidth={1.8} aria-hidden="true" />
+        <span className="lang-bubble__label">{current.label}</span>
+        <ChevronDown size={16} aria-hidden="true" className="lang-bubble__chev" />
+      </summary>
+      <div className="language-picker__choices">
+        {LANGUAGES.map(({ code: value, label }) => (
+          <button type="button" key={value} lang={value} aria-pressed={value === current.code} onClick={() => {
+            i18n.changeLanguage(value);
+            close();
+          }}>
+            {label}
+            {value === current.code && <Check size={16} aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
+    </details>
   );
 }

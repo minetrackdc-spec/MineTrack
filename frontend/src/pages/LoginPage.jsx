@@ -70,6 +70,8 @@ font-family:'Inter',system-ui,sans-serif}
 .login__visual{position:relative;
 background:radial-gradient(90% 70% at 15% 10%,rgba(255,178,120,.55),transparent 70%),
 linear-gradient(160deg,rgba(255,227,204,.88),rgba(255,241,226,.86) 40%,rgba(242,243,245,.94) 85%),url('/login-bg.png') center/cover no-repeat}
+.login__visual::after{content:'';position:absolute;inset:0;pointer-events:none;
+background:linear-gradient(to right,transparent 50%,var(--shaft) 99%,var(--shaft))}
 .login__panel{position:relative;display:flex;align-items:center;justify-content:center;padding:4.5rem 2rem 3rem}
 .login__langpos{position:absolute;top:1.25rem;right:1.25rem;z-index:2}
 .login__card{width:min(28rem,100%);background:var(--panel);border-radius:24px;padding:2rem;box-shadow:0 1px 2px rgba(17,18,20,.04),0 12px 32px rgba(17,18,20,.06)}
@@ -113,6 +115,7 @@ box-shadow:0 6px 16px rgba(238, 155, 95,.22);cursor:pointer;transition:filter .1
 @keyframes login-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.login__spin{animation:none}}
 @media (max-width:900px){.login{grid-template-columns:1fr}.login__visual{min-height:9rem}
+.login__visual::after{background:linear-gradient(to bottom,transparent 18%,var(--shaft) 98%,var(--shaft))}
 .login__panel{padding:4rem 1rem 2rem}.login__langpos{top:1rem;right:1rem}}
 `;
 
