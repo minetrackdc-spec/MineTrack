@@ -1,4 +1,5 @@
 {
+  "theme": { "label": "Thème", "light": "Clair", "dark": "Sombre", "system": "Système" },
   "nav": {
     "main": "Principal",
     "setup": "Configuration",

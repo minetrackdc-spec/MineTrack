@@ -4,6 +4,9 @@ import './index.css'
 import './i18n'
 import App from './App.jsx'
 import { initAnalytics } from './utils/analytics'
+import { initTheme } from './utils/theme'
+
+initTheme()
 
 // Google Analytics : ne fait rien si VITE_GA_MEASUREMENT_ID n'est pas defini.
 initAnalytics()
