@@ -1,4 +1,5 @@
 {
+  "theme": { "label": "Theme", "light": "Light", "dark": "Dark", "system": "System" },
   "nav": {
     "main": "Main",
     "setup": "Setup",

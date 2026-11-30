@@ -7,6 +7,7 @@
 
 /* ─── CSS Custom Properties ─────────────────────────────────────────────── */
 :root {
+  color-scheme: light;
   /* Orange pale (moins concentre que l'ancien #EE9B5F) */
   --color-ore: #EE9B5F;          /* Fonds d'accent : boutons, bouton d'action, barres */
   --color-ore-light: #F6C29A;
@@ -60,6 +61,49 @@
 
   --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   --transition-slow: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-rock: #17181C;
+  --color-rock-2: #22242A;
+  --color-rock-3: #30333B;
+  --color-rock-4: #414550;
+  --color-stone: #A2A5B0;
+  --color-ash: #B8BBC5;
+  --color-chalk: #E1E2E8;
+  --color-white: #F6F6F8;
+  --color-surface-soft: #292B32;
+  --color-ore-soft: #392A22;
+  --color-ore-dark: #FFB681;
+  --color-hero: linear-gradient(150deg, #513425 0%, var(--color-ore-soft) 55%, var(--color-rock) 100%);
+  --shadow-lg: 0 18px 48px rgb(0 0 0 / 35%);
+}
+
+:root[data-theme="dark"] :is(.btn-soft-orange, .mt-side__link.is-active, .mt-hero__title span) {
+  color: var(--color-ore-dark);
+}
+
+:root[data-theme="dark"] .btn-soft-orange:hover:not(:disabled) {
+  background: #53372A;
+}
+
+:root[data-theme="dark"] .mt-round {
+  background: var(--color-rock-2);
+  border-color: var(--color-rock-4);
+}
+
+@media (max-width: 1023.98px) {
+  :root[data-theme="dark"] .mt-dock__pill {
+    background: var(--color-rock-2);
+    border-color: var(--color-rock-4);
+  }
+}
+
+:root[data-theme="dark"] .overview__header {
+  background: var(--color-hero);
+  border-color: var(--color-rock-4);
+  color: var(--color-white);
 }
 
 /* ─── Reset & Base ───────────────────────────────────────────────────────── */

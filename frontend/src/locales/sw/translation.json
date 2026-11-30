@@ -1,4 +1,5 @@
 {
+  "theme": { "label": "Mwonekano", "light": "Angavu", "dark": "Giza", "system": "Mfumo" },
   "nav": {
     "main": "Kuu",
     "setup": "Mipangilio",
