@@ -125,6 +125,7 @@
     "analysis_pegs": "L'état d'avancement des concessions (Pegs) montre un taux de complétion de {{completionRate}}%. Actuellement, {{active}} zone(s) demeurent en phase d'exploration ou d'exploitation active. L'organisation spatiale des chantiers suit fidèlement le plan de développement minier."
   },
   "dashboard": {
+    "welcome": "Bienvenue, {{name}}",
     "title": "Aperçu Global",
     "subtitle": "Suivi en temps réel des indicateurs clés",
     "prod_trend": "Tendance de Production (30 jours)",
@@ -145,7 +146,7 @@
   },
   "kpi": {
     "pegs_active": "Pegs Actifs",
-    "tonnage": "Tonnage (24h)",
+    "tonnage": "Tonnage du jour",
     "hse_incidents": "Incidents HSE",
     "arsp_ratio": "Ratio National"
   },
