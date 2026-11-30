@@ -62,7 +62,7 @@ export async function distribute(env, fetchRequest = fetch, wait = delay) {
   const group = groupId ? internal.find(item => item.id === groupId) : internal.length === 1 ? internal[0] : null;
   if (!group) throw new Error('Set ASC_INTERNAL_GROUP_ID to the intended MineTrack internal TestFlight group ID');
 
-  const query = new URLSearchParams({ 'filter[app]': app, 'filter[version]': version, 'filter[preReleaseVersion.platform]': 'IOS' });
+  const query = new URLSearchParams({ 'filter[app]': app, 'filter[version]': version });
   let build;
   for (let attempt = 0; attempt <= 60; attempt += 1) {
     const matches = await collection(`/v1/builds?${query}`);
@@ -80,7 +80,7 @@ export async function distribute(env, fetchRequest = fetch, wait = delay) {
   if (!build) throw new Error(`Apple has not finished processing build ${version}`);
 
   const relationship = `/v1/betaGroups/${group.id}/relationships/builds`;
-  const assigned = async () => (await collection(relationship)).some(item => item.id === build.id);
+  const assigned = async () => (await collection(`/v1/betaGroups/${group.id}/builds?limit=200`)).some(item => item.id === build.id);
   if (!(await assigned())) {
     await request(relationship, { method: 'POST', body: JSON.stringify({ data: [{ type: 'builds', id: build.id }] }) }, true);
     for (let attempt = 0; attempt < 5; attempt += 1) {
