@@ -1,4 +1,5 @@
 {
+  "googleAuth": { "button": "Continue with Google", "account": "Use the email address of an approved MineTrack account.", "failed": "Google sign-in failed. Try again or use your MineTrack password." },
   "profilePhoto": { "choose": "Profile photo", "remove": "Remove", "saved": "Profile photo updated", "error": "Could not save your profile photo" },
   "theme": { "label": "Theme", "light": "Light", "dark": "Dark", "system": "System" },
   "nav": {

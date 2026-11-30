@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import os
+import secrets
 import uuid
 import aiosqlite
 from datetime import datetime, timedelta, timezone
@@ -15,7 +16,7 @@ from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request, Response, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
 
@@ -30,6 +31,7 @@ from models import (
     PtoCreate, FaceExaminationCreate, GroundSupportCreate
 )
 import database
+import google_oauth
 from assistant import AssistantRequest, decide as decide_assistant_task, local_decision
 from routers import operations
 from auth_utils import (
@@ -679,6 +681,54 @@ async def get_me(current_user: dict = Depends(get_current_user)):
         async with db.execute("SELECT profile_photo FROM users WHERE id=?", (current_user["sub"],)) as cursor:
             row = await cursor.fetchone()
     return {**current_user, "profile_photo": row[0] if row else None}
+
+
+@app.get("/api/auth/oauth/providers")
+async def oauth_providers():
+    return {"google": google_oauth.configured()}
+
+
+@app.get("/api/auth/oauth/google")
+async def start_google_oauth():
+    if not google_oauth.configured():
+        return RedirectResponse("/login?oauth_error=unavailable", status_code=303)
+    url, state_cookie = google_oauth.authorization()
+    response = RedirectResponse(url, status_code=303)
+    response.set_cookie("mt_google_state", state_cookie, max_age=600, path="/api/auth/oauth/google/callback",
+                        secure=True, httponly=True, samesite="lax")
+    return response
+
+
+@app.get("/api/auth/oauth/google/callback")
+async def finish_google_oauth(request: Request, state: str = "", code: str = ""):
+    state_cookie = request.cookies.get("mt_google_state", "")
+    expected, _, verifier = state_cookie.partition(".")
+    destination = "/login?oauth_error=failed"
+    user = None
+    if code and verifier and state.isascii() and secrets.compare_digest(state, expected) and google_oauth.configured():
+        try:
+            email = await asyncio.to_thread(google_oauth.verified_email, code, verifier)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            email = None
+        if email:
+            async with database.connect() as db:
+                async with db.execute(
+                    "SELECT id, email, role, name FROM users WHERE LOWER(TRIM(email))=? AND COALESCE(status, 'active')='active'",
+                    (email,),
+                ) as cursor:
+                    matches = await cursor.fetchall()
+            if len(matches) == 1:
+                user = matches[0]
+                destination = "/"
+            else:
+                destination = "/login?oauth_error=account"
+
+    response = RedirectResponse(destination, status_code=303, headers={"Cache-Control": "no-store"})
+    response.delete_cookie("mt_google_state", path="/api/auth/oauth/google/callback", secure=True, httponly=True)
+    if user:
+        token = create_access_token(dict(zip(("sub", "email", "role", "name"), user)))
+        _set_session_cookie(response, request, token)
+    return response
 
 
 @app.put("/api/auth/profile-photo")

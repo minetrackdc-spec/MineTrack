@@ -1,4 +1,5 @@
 {
+  "googleAuth": { "button": "Continuer avec Google", "account": "Utilise l’adresse d’un compte MineTrack déjà approuvé.", "failed": "Connexion Google impossible. Réessaie ou utilise ton mot de passe MineTrack." },
   "profilePhoto": { "choose": "Photo de profil", "remove": "Retirer", "saved": "Photo de profil mise à jour", "error": "Impossible d’enregistrer la photo de profil" },
   "theme": { "label": "Thème", "light": "Clair", "dark": "Sombre", "system": "Système" },
   "nav": {
