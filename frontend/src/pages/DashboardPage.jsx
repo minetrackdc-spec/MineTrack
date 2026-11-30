@@ -240,7 +240,7 @@ export default function DashboardPage() {
               ].map(row => (
                 <div key={row.label} className="flex justify-between items-center">
                   <span className="text-sm text-muted">{row.label}</span>
-                  <span style={{ color: row.color, fontWeight: 700, fontSize: '1.1rem' }}>{row.value ?? 0}</span>
+                  <span style={{ color: row.value ? row.color : 'var(--color-chalk)', fontWeight: 700, fontSize: '1.1rem' }}>{row.value ?? 0}</span>
                 </div>
               ))}
             </div>
@@ -260,7 +260,7 @@ export default function DashboardPage() {
               ].map(row => (
                 <div key={row.label} className="flex justify-between items-center">
                   <span className="text-sm text-muted">{row.label}</span>
-                  <span style={{ color: row.color, fontWeight: 700, fontSize: '1.1rem' }}>{row.value ?? 0}</span>
+                  <span style={{ color: row.value ? row.color : 'var(--color-chalk)', fontWeight: 700, fontSize: '1.1rem' }}>{row.value ?? 0}</span>
                 </div>
               ))}
             </div>
@@ -280,12 +280,12 @@ export default function DashboardPage() {
               ].map(row => (
                 <div key={row.label} className="flex justify-between items-center">
                   <span className="text-sm text-muted">{row.label}</span>
-                  <span style={{ color: row.color, fontWeight: 700, fontSize: '1.1rem' }}>{row.value ?? 0}</span>
+                  <span style={{ color: row.value ? row.color : 'var(--color-chalk)', fontWeight: 700, fontSize: '1.1rem' }}>{row.value ?? 0}</span>
                 </div>
               ))}
               <div className="flex justify-between items-center" style={{ borderTop: '1px solid var(--color-rock-3)', paddingTop: '0.5rem' }}>
                 <span className="text-sm text-muted">{t('kpi.arsp_ratio')}</span>
-                <span style={{ color: 'var(--color-gold)', fontWeight: 700, fontSize: '1.1rem' }}>
+                <span style={{ color: nationalRatio ? 'var(--color-gold)' : 'var(--color-chalk)', fontWeight: 700, fontSize: '1.1rem' }}>
                   {nationalRatio}%
                 </span>
               </div>
