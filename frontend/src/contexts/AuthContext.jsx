@@ -38,8 +38,14 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  const updateProfilePhoto = async (photo) => {
+    const account = user?.sub;
+    const { data } = await authAPI.updateProfilePhoto(photo);
+    setUser(current => current && current.sub === account ? { ...current, profile_photo: data.profile_photo } : current);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfilePhoto }}>
       {children}
     </AuthContext.Provider>
   );

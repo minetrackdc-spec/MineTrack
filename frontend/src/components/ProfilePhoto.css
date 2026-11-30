@@ -1,0 +1,18 @@
+.profile-avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--color-ore-soft);
+  color: var(--color-ore-dark);
+  font-weight: 700;
+}
+
+.profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.profile-photo-controls { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.profile-photo-controls .btn { min-height: 40px; padding-inline: 0.65rem; }
+.profile-photo-picker { position: relative; }
+.profile-photo-picker:focus-within { outline: 2px solid var(--color-ore-dark); }
+.profile-photo-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.profile-photo-controls[aria-busy="true"] .profile-photo-picker { opacity: 0.55; }

@@ -1,4 +1,5 @@
 {
+  "profilePhoto": { "choose": "Photo de profil", "remove": "Retirer", "saved": "Photo de profil mise à jour", "error": "Impossible d’enregistrer la photo de profil" },
   "theme": { "label": "Thème", "light": "Clair", "dark": "Sombre", "system": "Système" },
   "nav": {
     "main": "Principal",

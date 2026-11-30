@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import OfflineBanner from './OfflineBanner';
 import LanguageSwitcher from './LanguageSwitcher';
 import ThemeSwitcher from './ThemeSwitcher';
+import ProfilePhotoEditor, { ProfileAvatar } from './ProfilePhoto';
 import RouteContent from './RouteContent';
 import MineTrackAssistant from './MineTrackAssistant';
 
@@ -57,14 +58,13 @@ export default function AppShell({ roleLabel, links, dock = [], fab, flushPaths 
       <LanguageSwitcher variant="block" />
       <ThemeSwitcher />
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0 0.25rem' }}>
-        <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#FFF1E6', color: 'var(--color-ore-dark)', display: 'grid', placeItems: 'center', fontWeight: 600, flexShrink: 0 }}>
-          {(user?.name || roleLabel || 'M').slice(0, 1).toUpperCase()}
-        </div>
+        <ProfileAvatar user={user} />
         <div style={{ minWidth: 0 }}>
           <p style={{ margin: 0, fontSize: '0.88rem', fontWeight: 600, color: 'var(--color-white)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name}</p>
           <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--color-stone)' }}>{roleLabel}</p>
         </div>
       </div>
+      {user && <ProfilePhotoEditor />}
       <button type="button" onClick={handleLogout} className="mt-side__link" style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--color-ruby)', fontFamily: 'inherit' }}>
         <LogOut size={19} />
         {t('user.logout')}

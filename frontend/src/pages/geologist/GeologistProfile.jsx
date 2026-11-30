@@ -1,4 +1,5 @@
-import { User, Volume2, Bell, RefreshCw, LogOut, CheckCircle, Smartphone, FlaskConical } from 'lucide-react';
+import { User, Volume2, Bell, RefreshCw, LogOut, CheckCircle, Smartphone } from 'lucide-react';
+import ProfilePhotoEditor, { ProfileAvatar } from '../../components/ProfilePhoto';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
@@ -35,9 +36,8 @@ export default function GeologistProfile() {
         {/* Identité */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           <div style={{ background: 'var(--color-rock-2)', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '1.5rem', textAlign: 'center' }}>
-            <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: 'rgba(16,185,129,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem auto' }}>
-              <FlaskConical size={40} color="var(--color-emerald)" />
-            </div>
+            <div style={{ marginBottom: '0.75rem' }}><ProfileAvatar user={user} size={80} /></div>
+            <ProfilePhotoEditor />
             <h3 style={{ margin: '0 0 0.5rem 0', color: 'var(--color-white)' }}>{user?.name || 'Géologue'}</h3>
             <span style={{ background: 'var(--color-emerald)', color: 'white', padding: '0.25rem 0.75rem', borderRadius: '12px', fontSize: '0.8rem', fontWeight: 600 }}>Géologue</span>
 

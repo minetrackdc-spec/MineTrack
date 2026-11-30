@@ -56,6 +56,7 @@ export const authAPI = {
   register: (data) => api.post('/auth/register', data),
   logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me'),
+  updateProfilePhoto: (photo) => api.put('/auth/profile-photo', { photo }),
 };
 
 // ─── Dashboard ───────────────────────────────────────────────────────────
