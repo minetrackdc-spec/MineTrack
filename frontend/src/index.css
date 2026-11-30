@@ -1706,6 +1706,7 @@ a.mt-card:hover, button.mt-card:hover { box-shadow: var(--shadow-md); transform:
 .mt-side__mark { width: 44px; height: 44px; object-fit: contain; flex-shrink: 0; }
 
 /* Bulle de changement de langue (components/LanguageSwitcher.jsx) */
+.language-picker { position: relative; min-width: 0; }
 .lang-bubble {
   position: relative; display: inline-flex; align-items: center; gap: 0.5rem;
   height: 40px; padding: 0 0.85rem 0 0.8rem; border-radius: 9999px;
@@ -1718,10 +1719,29 @@ a.mt-card:hover, button.mt-card:hover { box-shadow: var(--shadow-md); transform:
 .lang-bubble svg { color: var(--color-ash); flex-shrink: 0; }
 .lang-bubble__label { white-space: nowrap; }
 .lang-bubble__chev { margin-left: auto; }
-/* Le select natif couvre toute la bulle, invisible mais cliquable. */
-.lang-bubble select {
-  position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;
-  font-size: 16px; /* evite le zoom automatique sur iPhone */
-  appearance: none; border: 0; background: transparent;
+.lang-bubble::-webkit-details-marker { display: none; }
+.language-picker[open] .lang-bubble__chev { transform: rotate(180deg); }
+.language-picker--block .lang-bubble {
+  display: flex; width: 100%; height: 44px; border-radius: var(--radius-md);
+  box-shadow: none; background: var(--color-surface-soft);
 }
-.lang-bubble--block { display: flex; width: 100%; height: 44px; border-radius: 12px; box-shadow: none; background: var(--color-surface-soft); border-color: transparent; }
+.language-picker__choices {
+  position: absolute; inset: calc(100% + 0.35rem) 0 auto auto; z-index: 3;
+  min-width: max(10rem, 100%); padding: 0.25rem;
+  border: 1px solid var(--color-rock-4); border-radius: var(--radius-md);
+  background: var(--color-rock-2); box-shadow: var(--shadow-md);
+}
+.language-picker--block .language-picker__choices {
+  position: static; min-width: 0; margin-top: 0.35rem; box-shadow: none;
+}
+.language-picker__choices button {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  width: 100%; min-height: 44px; padding: 0.45rem 0.65rem; text-align: start;
+  border: 0; border-radius: var(--radius-sm); background: transparent;
+  color: var(--color-chalk); font: inherit; cursor: pointer;
+}
+.language-picker__choices button:hover { background: var(--color-surface-soft); }
+.language-picker__choices button[aria-pressed="true"] {
+  color: var(--color-ore-dark); background: var(--color-ore-soft); font-weight: 600;
+}
+.language-picker__choices button:focus-visible { outline: 2px solid var(--color-ore-dark); outline-offset: -2px; }
