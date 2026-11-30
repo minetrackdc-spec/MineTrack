@@ -1,9 +1,9 @@
 /**
  * Returns CSS class for a badge based on a value mapping
  */
-export function statusBadge(value, mapping) {
+export function statusBadge(value, mapping, label = value) {
   const cls = mapping[value] || 'badge-gray';
-  return <span className={`badge ${cls}`}>{value || '—'}</span>;
+  return <span className={`badge ${cls}`}>{label || '—'}</span>;
 }
 
 export const STATUS_COLORS = {

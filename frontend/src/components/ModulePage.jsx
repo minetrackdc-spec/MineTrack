@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState, useEffect } from 'react';
 import { Plus, Trash2, RefreshCw, Search, X } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
@@ -32,6 +33,7 @@ export default function ModulePage({
   const [submitting, setSubmitting] = useState(false);
   const [search, setSearch] = useState('');
   const { toast } = useToast();
+  const { t } = useTranslation();
 
   const fetchItems = async () => {
     setLoading(true);
@@ -40,7 +42,7 @@ export default function ModulePage({
       // API paginée par curseur: { items, next_cursor }. Garde compat si array brut.
       setItems(Array.isArray(res.data) ? res.data : res.data.items);
     } catch {
-      toast('Erreur lors du chargement des données', 'error');
+      toast(t('module.load_error'), 'error');
     } finally {
       setLoading(false);
     }
@@ -52,7 +54,7 @@ export default function ModulePage({
     let alive = true;
     api.list()
       .then((res) => { if (alive) setItems(Array.isArray(res.data) ? res.data : res.data.items); })
-      .catch(() => { if (alive) toast('Erreur lors du chargement des données', 'error'); })
+      .catch(() => { if (alive) toast(t('module.load_error'), 'error'); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -63,27 +65,27 @@ export default function ModulePage({
     setSubmitting(true);
     try {
       await api.create(form);
-      toast('Enregistrement créé avec succès', 'success');
+      toast(t('module.created'), 'success');
       setShowModal(false);
       setForm(defaultForm);
       fetchItems();
     } catch (err) {
       const detail = err.response?.data?.detail;
       const message = !err.isAxiosError ? err.message : detail;
-      toast(typeof message === 'string' && message ? message : 'Erreur lors de la création', 'error');
+      toast(typeof message === 'string' && message ? message : t('module.create_error'), 'error');
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Supprimer cet enregistrement ?')) return;
+    if (!window.confirm(t('module.confirm_delete'))) return;
     try {
       await api.delete(id);
-      toast('Enregistrement supprimé', 'success');
+      toast(t('module.deleted'), 'success');
       setItems((prev) => prev.filter((i) => i.id !== id));
     } catch {
-      toast('Erreur lors de la suppression', 'error');
+      toast(t('module.delete_error'), 'error');
     }
   };
 
@@ -105,10 +107,10 @@ export default function ModulePage({
         </div>
         <div className="flex gap-2">
           <button className="btn btn-secondary" onClick={fetchItems}>
-            <RefreshCw size={15} /> Actualiser
+            <RefreshCw size={15} /> {t('module.refresh')}
           </button>
           <button className="btn btn-primary" onClick={() => { setForm(defaultForm); setShowModal(true); }}>
-            <Plus size={15} /> Ajouter
+            <Plus size={15} /> {t('module.add')}
           </button>
         </div>
       </div>
@@ -119,7 +121,7 @@ export default function ModulePage({
         <input
           className="form-input"
           style={{ paddingLeft: '2.25rem' }}
-          placeholder="Rechercher…"
+          placeholder={t('module.search')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -127,6 +129,7 @@ export default function ModulePage({
           <button
             className="btn btn-ghost btn-icon btn-sm"
             style={{ position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)', padding: '0.2rem' }}
+            aria-label={t('module.clear_search')}
             onClick={() => setSearch('')}
           >
             <X size={14} />
@@ -144,8 +147,8 @@ export default function ModulePage({
           ) : filtered.length === 0 ? (
             <div className="empty-state">
               <div className="empty-state-icon">📂</div>
-              <h3>Aucun enregistrement</h3>
-              <p>Cliquez sur "Ajouter" pour créer le premier enregistrement.</p>
+              <h3>{t('module.empty')}</h3>
+              <p>{t('module.first')}</p>
             </div>
           ) : (
             <table>
@@ -154,7 +157,7 @@ export default function ModulePage({
                   {columns.map((col) => (
                     <th key={col.key}>{col.label}</th>
                   ))}
-                  <th>Actions</th>
+                  <th>{t('module.actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -169,7 +172,7 @@ export default function ModulePage({
                       <button
                         className="btn btn-danger btn-sm btn-icon"
                         onClick={() => handleDelete(item.id)}
-                        title="Supprimer"
+                        title={t('module.delete')}
                       >
                         <Trash2 size={14} />
                       </button>
@@ -182,7 +185,7 @@ export default function ModulePage({
         </div>
         {!loading && filtered.length > 0 && (
           <div style={{ padding: '0.6rem 1rem', borderTop: '1px solid var(--color-rock-3)', fontSize: '0.75rem', color: 'var(--color-stone)' }}>
-            {filtered.length} enregistrement{filtered.length > 1 ? 's' : ''}
+            {t('module.count', { count: filtered.length })}
           </div>
         )}
       </div>
@@ -192,8 +195,8 @@ export default function ModulePage({
         <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && setShowModal(false)}>
           <div className="modal">
             <div className="modal-header">
-              <h3>Nouvel enregistrement</h3>
-              <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setShowModal(false)}>
+              <h3>{t('module.new')}</h3>
+              <button className="btn btn-ghost btn-icon btn-sm" aria-label={t('module.cancel')} onClick={() => setShowModal(false)}>
                 <X size={18} />
               </button>
             </div>
@@ -212,7 +215,7 @@ export default function ModulePage({
                           onChange={(e) => setForm({ ...form, [field.key]: e.target.value })}
                           required={field.required}
                         >
-                          <option value="">Sélectionner…</option>
+                          <option value="">{t('module.select')}</option>
                           {field.options?.map((opt) => (
                             <option key={opt.value ?? opt} value={opt.value ?? opt}>
                               {opt.label ?? opt}
@@ -249,10 +252,10 @@ export default function ModulePage({
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>
-                  Annuler
+                  {t('module.cancel')}
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  {submitting ? <><div className="loading-spinner" style={{ width: 16, height: 16, borderWidth: 2 }}></div> Enregistrement…</> : 'Créer'}
+                  {submitting ? <><div className="loading-spinner" style={{ width: 16, height: 16, borderWidth: 2 }}></div> {t('module.saving')}</> : t('module.create')}
                 </button>
               </div>
             </form>

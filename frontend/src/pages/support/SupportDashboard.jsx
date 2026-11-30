@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useToast } from '../../contexts/ToastContext';
 import AppShell from '../../components/AppShell';
 import PageHero from '../../components/PageHero';
+import BreakdownPhotos from '../../components/BreakdownPhotos';
 
 
 // Styles propres a la page ; champs, cartes et boutons viennent de index.css (.mt-*).
@@ -54,6 +55,8 @@ export default function SupportDashboard() {
   const [msg, setMsg] = useState(null);
 
   const [panne, setPanne] = useState({ equipment_id: '', issue_type: 'breakdown', description: '', status: 'open' });
+  const [pannePhotos, setPannePhotos] = useState([]);
+  const [processingPannePhotos, setProcessingPannePhotos] = useState(false);
   const [water, setWater] = useState({ water_in: '', water_out: '', notes: '' });
   const [incident, setIncident] = useState({ title: '', description: '', severity: 'low', location: '' });
   const [blastHours, setBlastHours] = useState({ face: '', time: '', notes: '' });
@@ -95,8 +98,12 @@ export default function SupportDashboard() {
 
   const submitPanne = (e) => {
     e.preventDefault();
-    send(() => api.post('/equipment-pannes', { ...panne, reported_date: day, reported_by: user?.name }),
-      t('spt.ok_breakdown'), () => setPanne({ equipment_id: '', issue_type: 'breakdown', description: '', status: 'open' }));
+    if (busy || processingPannePhotos) return;
+    send(() => api.post('/equipment-pannes', { ...panne, photos: pannePhotos, reported_date: day, reported_by: user?.name }),
+      t('spt.ok_breakdown'), () => {
+        setPanne({ equipment_id: '', issue_type: 'breakdown', description: '', status: 'open' });
+        setPannePhotos([]);
+      });
   };
 
   const submitWater = (e) => {
@@ -237,8 +244,10 @@ export default function SupportDashboard() {
                 <label htmlFor="pn-desc">{t('spt.description')}</label>
                 <textarea id="pn-desc" required value={panne.description}
                   onChange={(e) => setPanne({ ...panne, description: e.target.value })} />
+                <BreakdownPhotos photos={pannePhotos} onChange={setPannePhotos} processing={processingPannePhotos}
+                  onProcessing={setProcessingPannePhotos} disabled={busy} onError={message => toast(message, 'error')} />
                 <div style={{ marginTop: '.9rem' }}>
-                  <button className="mt-btn" disabled={busy}><Plus size={16} /> {t('spt.report_breakdown')}</button>
+                  <button className="mt-btn" disabled={busy || processingPannePhotos}><Plus size={16} /> {t('spt.report_breakdown')}</button>
                 </div>
               </form>
             )}

@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
-import { supervisorAPI } from '../../api';
+import { equipmentPannesAPI, supervisorAPI } from '../../api';
+import { BreakdownPhotoGallery } from '../../components/BreakdownPhotos';
 import { Bell, CheckCircle, Phone, Wrench, Clock, TrendingDown, Filter } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
 
@@ -38,9 +39,28 @@ function saveAcked(obj) {
 }
 
 // Convert backend incident/panne to display alert
+function AlertBreakdownPhotos({ id }) {
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    equipmentPannesAPI.get(id).then(({ data }) => {
+      const photos = data.photos?.length ? data.photos : data.photo ? [data.photo] : [];
+      if (active) setResult({ photos });
+    }).catch(() => {
+      if (active) setResult({ error: true });
+    });
+    return () => { active = false; };
+  }, [id]);
+
+  if (!result) return <p role="status">Chargement des photos…</p>;
+  if (result.error) return <p role="status">Impossible de charger les photos.</p>;
+  return result.photos.length > 0 && <BreakdownPhotoGallery photos={result.photos} />;
+}
+
 function toAlert(item, type) {
   return {
-    id: item.id,
+    id: item._id || item.id,
     level: item.severity || (type === 'panne' ? 'warning' : 'info'),
     time: new Date(item.created_at || item.date || Date.now()).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
     title: item.title || `Panne — ${item.equipment_id || ''}`,
@@ -217,6 +237,7 @@ export default function SupervisorAlerts() {
                   <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.75rem', color: 'var(--color-stone)', fontWeight: 700, textTransform: 'uppercase' }}>Description complète</p>
                   <p style={{ margin: 0, color: 'var(--color-chalk)', fontSize: '0.9rem', lineHeight: 1.6 }}>{a.detail}</p>
                 </div>
+                {a.type === 'panne' && <AlertBreakdownPhotos key={a.id} id={a.id} />}
               </div>
             )}
           </div>

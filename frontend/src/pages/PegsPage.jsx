@@ -1,37 +1,39 @@
+import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
 import { MapPin } from 'lucide-react';
 import ModulePage from '../components/ModulePage';
 import { pegsAPI } from '../api';
 import { statusBadge, STATUS_COLORS } from '../utils/badges';
 
-const columns = [
-  { key: 'peg_id', label: 'ID Peg' },
-  { key: 'zone', label: 'Zone' },
+const getColumns = (t) => [
+  { key: 'peg_id', label: t('pegModule.id') },
+  { key: 'zone', label: t('pegModule.zone') },
   {
     key: 'status',
-    label: 'Statut',
-    render: (v) => statusBadge(v, STATUS_COLORS),
+    label: t('pegModule.status'),
+    render: (v) => statusBadge(v, STATUS_COLORS, t('pegModule.' + v, { defaultValue: v || '—' })),
   },
-  { key: 'date_installed', label: 'Date Installation' },
+  { key: 'date_installed', label: t('pegModule.date') },
   {
     key: 'coordinates',
-    label: 'Coordonnées',
+    label: t('pegModule.coordinates'),
     render: (v) => Number.isFinite(v?.lat) && Number.isFinite(v?.lng)
       ? `${v.lat.toFixed(4)}, ${v.lng.toFixed(4)}` : '—',
   },
-  { key: 'notes', label: 'Notes' },
+  { key: 'notes', label: t('pegModule.notes') },
 ];
 
-const formFields = [
-  { key: 'peg_id', label: 'ID du Peg', required: true, placeholder: 'PEG-001' },
-  { key: 'zone', label: 'Zone', required: true, placeholder: 'Zone A - Nord' },
-  { key: 'latitude', label: 'Latitude GPS', placeholder: 'Ex. -11,65' },
-  { key: 'longitude', label: 'Longitude GPS', placeholder: 'Ex. 27,48' },
+const getFormFields = (t) => [
+  { key: 'peg_id', label: t('pegModule.id'), required: true, placeholder: 'PEG-001' },
+  { key: 'zone', label: t('pegModule.zone'), required: true, placeholder: t('pegModule.zone_example') },
+  { key: 'latitude', label: t('pegModule.latitude'), placeholder: '-11,65' },
+  { key: 'longitude', label: t('pegModule.longitude'), placeholder: '27,48' },
   {
-    key: 'status', label: 'Statut', type: 'select', required: true,
-    options: ['active', 'completed', 'pending']
+    key: 'status', label: t('pegModule.status'), type: 'select', required: true,
+    options: ['active', 'completed', 'pending'].map(value => ({ value, label: t('pegModule.' + value) }))
   },
-  { key: 'date_installed', label: 'Date d\'installation', type: 'date' },
-  { key: 'notes', label: 'Notes', type: 'textarea', placeholder: 'Observations…' },
+  { key: 'date_installed', label: t('pegModule.date'), type: 'date' },
+  { key: 'notes', label: t('pegModule.notes'), type: 'textarea', placeholder: t('pegModule.notes_example') },
 ];
 
 const defaultForm = { peg_id: '', zone: '', status: 'active', date_installed: '', notes: '' };
@@ -45,21 +47,22 @@ const pegFormAPI = {
     const lat = Number(latText.replace(',', '.'));
     const lng = Number(lngText.replace(',', '.'));
     if (!latText || !lngText || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-      throw new Error('Saisissez une latitude entre −90 et 90 et une longitude entre −180 et 180.');
+      throw new Error(i18n.t('pegModule.invalid_coordinates'));
     }
     return pegsAPI.create({ ...form, coordinates: { lat, lng } });
   },
 };
 
 export default function PegsPage() {
+  const { t } = useTranslation();
   return (
     <ModulePage
-      title="Pegs & Zones"
-      description="Gestion des pegs d'implantation et des zones minières"
+      title={t('nav.pegs')}
+      description={t('pegModule.description')}
       icon={<MapPin size={22} />}
       api={pegFormAPI}
-      columns={columns}
-      formFields={formFields}
+      columns={getColumns(t)}
+      formFields={getFormFields(t)}
       defaultForm={defaultForm}
       accentColor="var(--color-ore)"
     />

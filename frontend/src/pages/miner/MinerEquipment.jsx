@@ -2,25 +2,21 @@ import { useState } from 'react';
 import { useToast } from '../../contexts/ToastContext';
 import { equipmentPannesAPI } from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
-import { Wrench, AlertCircle, Camera, X } from 'lucide-react';
+import { Wrench, AlertCircle } from 'lucide-react';
+import BreakdownPhotos from '../../components/BreakdownPhotos';
 
 export default function MinerEquipment() {
   const { toast } = useToast();
   const { user } = useAuth();
-  const [photo, setPhoto] = useState(null);
+  const [photos, setPhotos] = useState([]);
+  const [processingPhotos, setProcessingPhotos] = useState(false);
   const [isSending, setIsSending] = useState(false);
-
-  const handlePhoto = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (evt) => setPhoto(evt.target.result);
-    reader.readAsDataURL(file);
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const formData = new FormData(e.target);
+    if (processingPhotos || isSending) return;
+    const form = e.currentTarget;
+    const formData = new FormData(form);
     setIsSending(true);
     try {
       await equipmentPannesAPI.create({
@@ -30,11 +26,11 @@ export default function MinerEquipment() {
         reported_date: new Date().toISOString().slice(0, 10),
         reported_by: user?.name || user?.email || 'Mineur',
         status: 'open',
-        photo: photo || null, // optionnel
+        photos,
       });
       toast("Alerte panne transmise à la maintenance", "success");
-      e.target.reset();
-      setPhoto(null);
+      form.reset();
+      setPhotos([]);
     } catch {
       toast("Erreur : la panne n'a pas pu être transmise", "error");
     } finally {
@@ -76,24 +72,10 @@ export default function MinerEquipment() {
             <textarea className="form-textarea" name="description" rows="3" placeholder="Ex: Fuite d'huile sous le vérin de levage, perte de puissance..." required></textarea>
           </div>
 
-          <div className="form-group">
-            <label className="form-label">Photo <span style={{ color: 'var(--color-stone)', fontWeight: 400 }}>(optionnel)</span></label>
-            {photo ? (
-              <div style={{ position: 'relative', width: 'fit-content' }}>
-                <img src={photo} alt="Aperçu panne" style={{ width: '140px', height: '140px', objectFit: 'cover', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-warning)' }} />
-                <button type="button" onClick={() => setPhoto(null)} style={{ position: 'absolute', top: '-8px', right: '-8px', background: '#ef4444', border: 'none', borderRadius: '50%', width: '24px', height: '24px', color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <X size={14} />
-                </button>
-              </div>
-            ) : (
-              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', border: '1px dashed var(--color-stone)', borderRadius: 'var(--radius-md)', padding: '1rem', cursor: 'pointer', color: 'var(--color-chalk)' }}>
-                <Camera size={18} /> Ajouter une photo (facultatif)
-                <input type="file" accept="image/*" capture="environment" onChange={handlePhoto} hidden />
-              </label>
-            )}
-          </div>
-          
-          <button type="submit" disabled={isSending} style={{ 
+          <BreakdownPhotos photos={photos} onChange={setPhotos} processing={processingPhotos}
+            onProcessing={setProcessingPhotos} disabled={isSending} onError={message => toast(message, "error")} />
+
+          <button type="submit" disabled={isSending || processingPhotos} style={{
             width: '100%', padding: '1rem', marginTop: '1rem', 
             background: 'linear-gradient(135deg, var(--color-warning), #D97706)', 
             color: 'white', border: 'none', borderRadius: 'var(--radius-md)', 
