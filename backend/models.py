@@ -220,6 +220,10 @@ class EquipmentPanneCreate(BaseModel):
     photo: Optional[str] = None
     photos: list[BreakdownPhoto] = Field(default_factory=list, max_length=3)
 
+
+class ProfilePhotoUpdate(BaseModel):
+    photo: BreakdownPhoto | None
+
 class MiniReportCreate(BaseModel):
     shift: str
     date: str

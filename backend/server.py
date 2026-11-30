@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
 
 from models import (
-    UserCreate, UserLogin,
+    UserCreate, UserLogin, ProfilePhotoUpdate,
     PegCreate, PegUpdate,
     WorkProgressCreate, DrillingCreate, BlastingCreate,
     ProductionCreate, EquipmentCreate, LaborCreate,
@@ -62,7 +62,8 @@ TABLES = {
             name TEXT,
             role TEXT DEFAULT 'operator',
             created_at TEXT,
-            status TEXT DEFAULT 'active'
+            status TEXT DEFAULT 'active',
+            profile_photo TEXT
         )
     """,
     "pegs": """
@@ -450,6 +451,7 @@ async def ensure_db():
         await db.commit()
     # Migrations : colonnes ajoutees apres coup (bases deja creees).
     await _add_columns([
+        ("users", "profile_photo", "TEXT"),
         ("equipment_pannes", "photos", "TEXT"),
         ("users", "status", "TEXT DEFAULT 'active'"),
         ("hse_checklists", "shift_boss", "TEXT"),
@@ -662,7 +664,7 @@ async def login(user_input: UserLogin, request: Request, response: Response):
     token = create_access_token({"sub": valid_user["id"], "email": email, "role": valid_user["role"], "name": valid_user["name"]})
     _set_session_cookie(response, request, token)
     return {"message": "Login successful", "sub": valid_user["id"], "email": email,
-            "role": valid_user["role"], "name": valid_user["name"]}
+            "role": valid_user["role"], "name": valid_user["name"], "profile_photo": valid_user["profile_photo"]}
 
 
 @app.post("/api/auth/logout")
@@ -673,7 +675,18 @@ async def logout(request: Request, response: Response):
 
 @app.get("/api/auth/me")
 async def get_me(current_user: dict = Depends(get_current_user)):
-    return current_user
+    async with database.connect() as db:
+        async with db.execute("SELECT profile_photo FROM users WHERE id=?", (current_user["sub"],)) as cursor:
+            row = await cursor.fetchone()
+    return {**current_user, "profile_photo": row[0] if row else None}
+
+
+@app.put("/api/auth/profile-photo")
+async def update_profile_photo(body: ProfilePhotoUpdate, current_user: dict = Depends(get_current_user)):
+    async with database.connect() as db:
+        await db.execute("UPDATE users SET profile_photo=? WHERE id=?", (body.photo, current_user["sub"]))
+        await db.commit()
+    return {"profile_photo": body.photo}
 
 
 @app.post("/api/assistant")

@@ -1,4 +1,5 @@
 {
+  "profilePhoto": { "choose": "Picha ya wasifu", "remove": "Ondoa", "saved": "Picha ya wasifu imesasishwa", "error": "Imeshindikana kuhifadhi picha ya wasifu" },
   "theme": { "label": "Mwonekano", "light": "Angavu", "dark": "Giza", "system": "Mfumo" },
   "nav": {
     "main": "Kuu",
