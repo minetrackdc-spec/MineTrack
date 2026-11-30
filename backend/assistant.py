@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from typing import Literal
 from urllib.request import Request, urlopen
 
@@ -19,8 +20,20 @@ class AssistantDecision(BaseModel):
     reply: str
 
 
-def decide(message: str, can_view_users: bool) -> AssistantDecision:
-    token = os.getenv('AI_GATEWAY_API_KEY') or os.getenv('VERCEL_OIDC_TOKEN')
+def local_decision(message: str) -> AssistantDecision | None:
+    normalized = message.lower().strip().rstrip('!?. ').strip()
+    if normalized in {'salut', 'bonjour', 'bonsoir', 'hello', 'hi'}:
+        reply = 'Hello! How can I help with MineTrack?' if normalized in {'hello', 'hi'} else 'Bonjour ! Comment puis-je t’aider sur MineTrack ?'
+        return AssistantDecision(action='reply', reply=reply)
+    if re.fullmatch(r'(?:compte(?:r)? les peg[s]?|combien de peg[s]?|count pegs)', normalized):
+        return AssistantDecision(action='count_pegs', reply='')
+    if normalized in {'demandes en attente', 'compter les demandes en attente', 'count pending requests'}:
+        return AssistantDecision(action='count_pending_users', reply='')
+    return None
+
+
+def decide(message: str, can_view_users: bool, oidc_token: str | None = None) -> AssistantDecision:
+    token = oidc_token or os.getenv('AI_GATEWAY_API_KEY') or os.getenv('VERCEL_OIDC_TOKEN')
     if not token:
         raise RuntimeError('AI Gateway credentials missing')
 

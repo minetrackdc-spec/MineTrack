@@ -30,7 +30,7 @@ from models import (
     PtoCreate, FaceExaminationCreate, GroundSupportCreate
 )
 import database
-from assistant import AssistantRequest, decide as decide_assistant_task
+from assistant import AssistantRequest, decide as decide_assistant_task, local_decision
 from routers import operations
 from auth_utils import (
     hash_password, verify_password,
@@ -673,23 +673,26 @@ async def get_me(current_user: dict = Depends(get_current_user)):
 
 
 @app.post("/api/assistant")
-async def run_assistant(body: AssistantRequest, current_user: dict = Depends(get_current_user)):
+async def run_assistant(body: AssistantRequest, request: Request, current_user: dict = Depends(get_current_user)):
     can_view_users = current_user["role"] in {"admin", "supervisor"}
     action = body.action
     if action is None:
         message = body.message.strip()
         if not message:
             raise HTTPException(status_code=422, detail="Saisissez une demande.")
-        user_bucket = f"assistant-user:{current_user['sub']}"
-        if not await _consume_auth_quota(user_bucket, 12, 3600) or not await _consume_auth_quota(
-            "assistant-project", 150, 3600
-        ):
-            raise HTTPException(status_code=429, detail="Limite de demandes IA atteinte. Réessayez plus tard.")
-        try:
-            decision = await asyncio.to_thread(decide_assistant_task, message, can_view_users)
-        except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError) as error:
-            logger.warning("Assistant gateway unavailable (%s)", type(error).__name__)
-            raise HTTPException(status_code=503, detail="L’IA est momentanément indisponible. Les raccourcis restent utilisables.") from None
+        decision = local_decision(message)
+        if decision is None:
+            user_bucket = f"assistant-user:{current_user['sub']}"
+            if not await _consume_auth_quota(user_bucket, 12, 3600) or not await _consume_auth_quota(
+                "assistant-project", 150, 3600
+            ):
+                raise HTTPException(status_code=429, detail="Limite de demandes IA atteinte. Réessayez plus tard.")
+            oidc_token = request.headers.get("x-vercel-oidc-token") if os.getenv("VERCEL") == "1" else None
+            try:
+                decision = await asyncio.to_thread(decide_assistant_task, message, can_view_users, oidc_token)
+            except (OSError, RuntimeError, ValueError, KeyError, IndexError, TypeError) as error:
+                logger.warning("Assistant gateway unavailable (%s, HTTP %s)", type(error).__name__, getattr(error, "code", None))
+                raise HTTPException(status_code=503, detail="L’IA est momentanément indisponible. Les raccourcis restent utilisables.") from None
         if decision.action == "reply":
             return {"reply": decision.reply.strip() or "Pouvez-vous préciser la tâche ?"}
         action = decision.action

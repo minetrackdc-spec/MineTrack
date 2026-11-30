@@ -6,14 +6,15 @@ import { useAuth } from '../contexts/AuthContext';
 import OfflineBanner from './OfflineBanner';
 import LanguageSwitcher from './LanguageSwitcher';
 import RouteContent from './RouteContent';
+import MineTrackAssistant from './MineTrackAssistant';
 
 /**
  * Coquille commune a tous les roles (maquette « Meetings ») :
  * - ordinateur (>= 1024px) : sidebar blanche ;
- * - mobile : barre en pilule en bas + bouton d'action orange + panneau « Menu ».
+ * - mobile : barre en pilule en bas + panneau « Menu ».
  *
  * links : [{ to, label, icon, count?, section? }]  (section = titre de groupe)
- * dock  : jusqu'a 3 liens de la pilule (le 4e bouton est toujours « Menu »)
+ * dock  : jusqu'a 3 liens de la pilule
  * fab   : { label, icon, to } ou { label, icon, onClick } — optionnel
  * flushPaths : chemins dont la page gere son propre en-tete pleine largeur
  */
@@ -99,16 +100,17 @@ export default function AppShell({ roleLabel, links, dock = [], fab, flushPaths 
               <Icon size={23} strokeWidth={1.8} />
             </Link>
           ))}
+          {user && <MineTrackAssistant key={user.sub} role={user.role} />}
+          {fab && (fab.to ? (
+            <Link to={fab.to} aria-label={fab.label} title={fab.label} className="mt-dock__item mt-dock__action"><FabIcon size={23} /></Link>
+          ) : (
+            <button type="button" onClick={fab.onClick} aria-label={fab.label} title={fab.label} className="mt-dock__item mt-dock__action"><FabIcon size={23} /></button>
+          ))}
           <button type="button" aria-label={t('app.menu')} title={t('app.menu')} className="mt-dock__item" onClick={() => setMenuOpen(true)}>
             <LayoutGrid size={23} strokeWidth={1.8} />
             {pending && <span className="mt-round__dot" />}
           </button>
         </div>
-        {fab && (fab.to ? (
-          <Link to={fab.to} aria-label={fab.label} title={fab.label} className="mt-fab"><FabIcon size={26} /></Link>
-        ) : (
-          <button type="button" onClick={fab.onClick} aria-label={fab.label} title={fab.label} className="mt-fab"><FabIcon size={26} /></button>
-        ))}
       </nav>
 
       {menuOpen && (

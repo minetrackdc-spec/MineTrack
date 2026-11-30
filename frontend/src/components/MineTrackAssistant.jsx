@@ -62,11 +62,13 @@ export default function MineTrackAssistant({ role }) {
 
   return (
     <>
-      <button className="btn btn-primary mt-assistant-launch" type="button" onClick={() => {
+      <button className="mt-dock__item mt-assistant-launch" type="button" aria-label="Assistant IA"
+        title="Assistant IA" aria-haspopup="dialog" onClick={() => {
         dialog.current.showModal();
         setOpen(true);
       }}>
-        <MessageCircle size={20} aria-hidden="true" /> Assistant IA
+        <MessageCircle size={23} strokeWidth={1.8} aria-hidden="true" />
+        <span>Assistant IA</span>
       </button>
       <dialog ref={dialog} className="mt-assistant" aria-labelledby="mt-assistant-title" onClose={() => setOpen(false)}>
         <header className="mt-assistant-header">

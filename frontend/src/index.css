@@ -1536,13 +1536,8 @@ a.mt-card:hover, button.mt-card:hover { box-shadow: var(--shadow-md); transform:
 .mt-dock__item:hover { background: var(--color-surface-soft); }
 .mt-dock__item.is-active { color: var(--color-ore); }
 .mt-dock__item .mt-round__dot { top: 10px; right: 14px; }
-.mt-fab {
-  width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: var(--color-on-ore); border: 0; cursor: pointer;
-  text-decoration: none; transition: var(--transition);
-  background: radial-gradient(circle at 30% 25%, #FBDDC4 0%, var(--color-ore-light) 30%, var(--color-ore) 62%, var(--color-ore-dark) 100%);
-  box-shadow: 0 10px 28px rgba(238, 155, 95, 0.45), inset 0 1px 0 rgba(255,255,255,0.45);
-}
-.mt-fab:hover { transform: translateY(-2px) scale(1.03); }
+.mt-dock__action { background: var(--color-ore-light); color: var(--color-on-ore); }
+.mt-dock__action:hover { background: var(--color-ore); color: var(--color-on-ore); }
 
 /* Panneau « Menu » (mobile) */
 .mt-sheet-backdrop { position: fixed; inset: 0; background: rgba(17, 18, 20, 0.3); z-index: 400; animation: fadeIn 0.15s ease; }
@@ -1556,7 +1551,10 @@ a.mt-card:hover, button.mt-card:hover { box-shadow: var(--shadow-md); transform:
 
 .mt-only-mobile { display: initial; }
 @media (min-width: 1024px) {
-  .mt-dock, .mt-only-mobile { display: none !important; }
+  .mt-only-mobile { display: none !important; }
+  .mt-dock { left: auto; right: 1rem; transform: none; }
+  .mt-dock__pill { height: auto; padding: 0; border: 0; background: transparent; box-shadow: none; backdrop-filter: none; }
+  .mt-dock__item:not(.mt-assistant-launch) { display: none; }
   .mt-main--flush { padding: 0 0 3rem; }
   .mt-hero { padding: 1.75rem 2.5rem 2rem; }
   .mt-body { padding: 0 2.5rem; }
@@ -1585,7 +1583,6 @@ a.mt-card:hover, button.mt-card:hover { box-shadow: var(--shadow-md); transform:
   .mt-dock { gap: 8px; }
   .mt-dock__pill { padding-inline: 6px; }
   .mt-dock__item { width: clamp(44px, 13vw, 54px); }
-  .mt-fab { width: 52px; height: 52px; }
 }
 
 @media (hover: none) and (pointer: coarse) {
