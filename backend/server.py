@@ -33,6 +33,8 @@ from models import (
 import database
 import google_oauth
 import apple_push
+import apple_signin
+import jwt
 from assistant import AssistantRequest, decide as decide_assistant_task, local_decision
 from routers import operations
 from auth_utils import (
@@ -67,6 +69,12 @@ TABLES = {
             created_at TEXT,
             status TEXT DEFAULT 'active',
             profile_photo TEXT
+        )
+    """,
+    "apple_identities": """
+        CREATE TABLE IF NOT EXISTS apple_identities (
+            apple_subject TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE
         )
     """,
     "ios_push_devices": """
@@ -748,6 +756,73 @@ async def update_profile_photo(body: ProfilePhotoUpdate, current_user: dict = De
 
 class PushDevice(BaseModel):
     token: str = Field(min_length=32, max_length=256, pattern=r"^[a-f0-9]+$")
+
+
+class AppleIdentityToken(BaseModel):
+    token: str = Field(min_length=32, max_length=8192)
+
+
+def apple_nonce(response: Response, scope: str, account: str = ""):
+    nonce = secrets.token_urlsafe(32)
+    response.set_cookie(apple_signin.COOKIE, f"{nonce}.{account}", max_age=300, path=f"/api/auth/apple/{scope}",
+                        secure=True, httponly=True, samesite="strict")
+    response.headers["Cache-Control"] = "no-store"
+    return {"nonce": nonce}
+
+
+@app.get("/api/auth/apple/login/challenge")
+async def apple_login_challenge(response: Response):
+    return apple_nonce(response, "login")
+
+
+@app.get("/api/auth/apple/link/challenge")
+async def apple_link_challenge(response: Response, current_user: dict = Depends(get_current_user)):
+    return apple_nonce(response, "link", current_user["sub"])
+
+
+async def apple_subject(request: Request, body: AppleIdentityToken, account: str = ""):
+    nonce, separator, bound_account = request.cookies.get(apple_signin.COOKIE, "").partition(".")
+    if not separator or not nonce or not nonce.isascii() or bound_account != account:
+        raise HTTPException(400, "Demande Apple expirée")
+    if not await _consume_auth_quota(f"apple-auth:{_client_ip(request)}", 45, 900):
+        raise HTTPException(429, "Trop de tentatives Apple")
+    try:
+        return await asyncio.to_thread(apple_signin.verified_subject, body.token, nonce)
+    except (jwt.PyJWTError, OSError, ValueError, TypeError):
+        raise HTTPException(401, "Impossible de vérifier le compte Apple") from None
+
+
+@app.post("/api/auth/apple/link")
+async def link_apple(body: AppleIdentityToken, request: Request, response: Response,
+                     current_user: dict = Depends(get_current_user)):
+    account = current_user["sub"]
+    subject = await apple_subject(request, body, account)
+    async with database.connect() as db:
+        await db.execute("INSERT INTO apple_identities(apple_subject,user_id) VALUES(?,?) ON CONFLICT DO NOTHING",
+                         (subject, account))
+        async with db.execute("SELECT user_id FROM apple_identities WHERE apple_subject=?", (subject,)) as cursor:
+            linked = await cursor.fetchone()
+        if linked is None or linked[0] != account:
+            raise HTTPException(409, "Un compte Apple est déjà associé")
+        await db.commit()
+    response.delete_cookie(apple_signin.COOKIE, path="/api/auth/apple/link")
+    return {"linked": True}
+
+
+@app.post("/api/auth/apple/login")
+async def login_apple(body: AppleIdentityToken, request: Request, response: Response):
+    subject = await apple_subject(request, body)
+    async with database.connect() as db:
+        async with db.execute(
+            "SELECT u.id,u.email,u.role,u.name FROM apple_identities i JOIN users u ON u.id=i.user_id "
+            "WHERE i.apple_subject=? AND COALESCE(u.status,'active')='active'", (subject,),
+        ) as cursor:
+            user = await cursor.fetchone()
+    if not user:
+        raise HTTPException(403, "Associe d’abord ton compte Apple depuis le menu MineTrack.")
+    _set_session_cookie(response, request, create_access_token(dict(zip(("sub", "email", "role", "name"), user))))
+    response.delete_cookie(apple_signin.COOKIE, path="/api/auth/apple/login")
+    return {"authenticated": True}
 
 
 @app.get("/api/auth/push/status")

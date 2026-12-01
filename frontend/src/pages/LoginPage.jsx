@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Eye, EyeOff, Loader2, WifiOff } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import LanguageSwitcher from '../components/LanguageSwitcher';
+import AppleAccountButton from '../components/AppleAccountButton';
 import api from '../api';
 
 function PasswordField({ id, ...props }) {
@@ -102,7 +103,7 @@ box-shadow:0 6px 16px rgba(238, 155, 95,.22);cursor:pointer;transition:filter .1
 .login__form select{width:100%;padding:.75rem .9rem;border:1px solid transparent;border-radius:12px;background:#F7F8FA;color:var(--txt);font:inherit;font-size:.95rem}
 .login__form{display:grid;gap:.4rem}
 .login__provider{display:flex;justify-content:center;align-items:center;min-height:44px;margin-top:.85rem;
-border:1px solid var(--line);border-radius:12px;color:var(--txt);background:var(--panel);font-weight:600}
+width:100%;border:1px solid var(--line);border-radius:12px;color:var(--txt);background:var(--panel);font:inherit;font-weight:600;cursor:pointer}
 .login__provider:hover,.login__provider:focus-visible{color:var(--txt);border-color:var(--ore)}
 .login__form label{font-size:.8rem;color:var(--muted);margin-top:.35rem}
 .login__form input{width:100%;padding:.75rem .9rem;border:1px solid transparent;border-radius:12px;background:#F7F8FA;color:var(--txt);font:inherit;font-size:.95rem;outline:none}
@@ -281,6 +282,7 @@ export default function LoginPage() {
               {googleAvailable && (
                 <a className="login__provider" href="/api/auth/oauth/google">{t('googleAuth.button')}</a>
               )}
+              <AppleAccountButton className="login__provider" />
               {oauthError && <p className="login__error" role="alert">
                 {t(oauthError === 'account' ? 'googleAuth.account' : 'googleAuth.failed')}
               </p>}
