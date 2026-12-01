@@ -3,6 +3,8 @@ Minetrack - Backend API Server (SQLite version)
 FastAPI + aiosqlite (no MongoDB required)
 """
 import asyncio
+import hashlib
+import re
 import json
 import logging
 import os
@@ -69,6 +71,14 @@ TABLES = {
             created_at TEXT,
             status TEXT DEFAULT 'active',
             profile_photo TEXT
+        )
+    """,
+    "google_native_grants": """
+        CREATE TABLE IF NOT EXISTS google_native_grants (
+            grant_hash TEXT PRIMARY KEY,
+            challenge TEXT NOT NULL,
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            expires_at BIGINT NOT NULL
         )
     """,
     "apple_identities": """
@@ -704,11 +714,18 @@ async def oauth_providers():
 
 
 @app.get("/api/auth/oauth/google")
-async def start_google_oauth():
+async def start_google_oauth(native_challenge: str = ""):
+    if native_challenge and not re.fullmatch(r"[a-f0-9]{64}", native_challenge):
+        raise HTTPException(400, "Invalid mobile challenge")
     if not google_oauth.configured():
-        return RedirectResponse("/login?oauth_error=unavailable", status_code=303)
+        return RedirectResponse(
+            "minetrack-auth://google?error=failed" if native_challenge else "/login?oauth_error=unavailable",
+            status_code=303,
+        )
     url, state_cookie = google_oauth.authorization()
-    response = RedirectResponse(url, status_code=303)
+    if native_challenge:
+        state_cookie += f".{native_challenge}"
+    response = RedirectResponse(url, status_code=303, headers={"Cache-Control": "no-store"})
     response.set_cookie("mt_google_state", state_cookie, max_age=600, path="/api/auth/oauth/google/callback",
                         secure=True, httponly=True, samesite="lax")
     return response
@@ -717,7 +734,9 @@ async def start_google_oauth():
 @app.get("/api/auth/oauth/google/callback")
 async def finish_google_oauth(request: Request, state: str = "", code: str = ""):
     state_cookie = request.cookies.get("mt_google_state", "")
-    expected, _, verifier = state_cookie.partition(".")
+    expected, _, extra = state_cookie.partition(".")
+    verifier, _, challenge = extra.partition(".")
+    native = bool(re.fullmatch(r"[a-f0-9]{64}", challenge))
     destination = "/login?oauth_error=failed"
     user = None
     if code and verifier and state.isascii() and secrets.compare_digest(state, expected) and google_oauth.configured():
@@ -738,12 +757,56 @@ async def finish_google_oauth(request: Request, state: str = "", code: str = "")
             else:
                 destination = "/login?oauth_error=account"
 
+    if native:
+        if user:
+            grant = secrets.token_urlsafe(32)
+            now = int(datetime.now(timezone.utc).timestamp())
+            async with database.connect() as db:
+                await db.execute("DELETE FROM google_native_grants WHERE expires_at<=?", (now,))
+                await db.execute("INSERT INTO google_native_grants VALUES(?,?,?,?)",
+                                 (hashlib.sha256(grant.encode()).hexdigest(), challenge, user[0], now + 90))
+                await db.commit()
+            destination = f"minetrack-auth://google?grant={grant}"
+        else:
+            error = "account" if destination.endswith("=account") else "failed"
+            destination = f"minetrack-auth://google?error={error}"
     response = RedirectResponse(destination, status_code=303, headers={"Cache-Control": "no-store"})
     response.delete_cookie("mt_google_state", path="/api/auth/oauth/google/callback", secure=True, httponly=True)
-    if user:
+    if user and not native:
         token = create_access_token(dict(zip(("sub", "email", "role", "name"), user)))
         _set_session_cookie(response, request, token)
     return response
+
+
+class GoogleNativeGrant(BaseModel):
+    grant: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
+    verifier: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+@app.post("/api/auth/oauth/google/native")
+async def finish_google_native(body: GoogleNativeGrant, request: Request, response: Response):
+    grant_hash = hashlib.sha256(body.grant.encode()).hexdigest()
+    challenge = hashlib.sha256(body.verifier.encode()).hexdigest()
+    now = int(datetime.now(timezone.utc).timestamp())
+    async with database.connect() as db:
+        async with db.execute(
+            "DELETE FROM google_native_grants WHERE grant_hash=? AND challenge=? AND expires_at>? RETURNING user_id",
+            (grant_hash, challenge, now),
+        ) as cursor:
+            grant = await cursor.fetchone()
+        user = None
+        if grant:
+            async with db.execute(
+                "SELECT id,email,role,name FROM users WHERE id=? AND COALESCE(status,'active')='active'",
+                (grant[0],),
+            ) as cursor:
+                user = await cursor.fetchone()
+        await db.commit()
+    if not user:
+        raise HTTPException(401, "Connexion Google expirée ou invalide")
+    _set_session_cookie(response, request, create_access_token(dict(zip(("sub", "email", "role", "name"), user))))
+    response.headers["Cache-Control"] = "no-store"
+    return {"authenticated": True}
 
 
 @app.put("/api/auth/profile-photo")

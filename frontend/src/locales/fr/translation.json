@@ -1,5 +1,5 @@
 {
-  "appleAuth": { "button": "Se connecter avec Apple", "link": "Associer mon compte Apple", "linked": "Compte Apple associé", "needsLink": "Connecte-toi avec ton mot de passe, puis associe ton compte Apple depuis le menu.", "failed": "La connexion Apple n’a pas pu aboutir." },
+  "appleAuth": { "button": "Se connecter avec Apple", "link": "Associer mon compte Apple", "linked": "Compte Apple associé", "needsLink": "Connecte-toi avec ton mot de passe, puis associe ton compte Apple depuis le menu.", "failed": "La connexion Apple a échoué. Pour une première utilisation, associe ton compte Apple dans le menu après t’être connecté par mot de passe." },
   "googleAuth": { "button": "Continuer avec Google", "account": "Utilise l’adresse d’un compte MineTrack déjà approuvé.", "failed": "Connexion Google impossible. Réessaie ou utilise ton mot de passe MineTrack." },
   "profilePhoto": { "choose": "Photo de profil", "remove": "Retirer", "saved": "Photo de profil mise à jour", "error": "Impossible d’enregistrer la photo de profil" },
   "theme": { "label": "Thème", "light": "Clair", "dark": "Sombre", "system": "Système" },
