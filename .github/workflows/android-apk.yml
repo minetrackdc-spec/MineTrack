@@ -19,7 +19,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install Android build tools
-        run: sdkmanager "platforms;android-$ANDROID_API" "build-tools;$BUILD_TOOLS"
+        run: |
+          sdk="$RUNNER_TEMP/android-sdk"
+          mkdir -p "$sdk/cmdline-tools"
+          curl --fail --silent --show-error --location \
+            https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip \
+            --output "$RUNNER_TEMP/android-tools.zip"
+          unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$sdk"
+          mv "$sdk/cmdline-tools" "$sdk/android-tools"
+          mkdir "$sdk/cmdline-tools"
+          mv "$sdk/android-tools" "$sdk/cmdline-tools/latest"
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$manager" --sdk_root="$sdk" --licenses > /dev/null
+          "$manager" --sdk_root="$sdk" "platforms;android-$ANDROID_API" "build-tools;$BUILD_TOOLS"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
       - name: Build and verify signed test APK
         run: bash android/build-apk.sh
       - uses: actions/upload-artifact@v4
