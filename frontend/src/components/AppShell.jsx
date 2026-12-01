@@ -8,6 +8,7 @@ import LanguageSwitcher from './LanguageSwitcher';
 import ThemeSwitcher from './ThemeSwitcher';
 import ProfilePhotoEditor, { ProfileAvatar } from './ProfilePhoto';
 import IOSPushSetting from './IOSPushSetting';
+import AppleAccountButton from './AppleAccountButton';
 import RouteContent from './RouteContent';
 import MineTrackAssistant from './MineTrackAssistant';
 
@@ -67,6 +68,7 @@ export default function AppShell({ roleLabel, links, dock = [], fab, flushPaths 
       </div>
       {user && <ProfilePhotoEditor />}
       {user && <IOSPushSetting key={user.sub} account={user.sub} />}
+      {user && <AppleAccountButton key={`apple-${user.sub}`} link className="btn btn-secondary" />}
       <button type="button" onClick={handleLogout} className="mt-side__link" style={{ border: 0, background: 'transparent', cursor: 'pointer', color: 'var(--color-ruby)', fontFamily: 'inherit' }}>
         <LogOut size={19} />
         {t('user.logout')}
