@@ -40,7 +40,7 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSCameraUsageDescription: "Autoriser la prise de photos dans MineTrack."
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Utiliser votre position dans MineTrack."
-        MARKETING_VERSION: "1.0"
+        MARKETING_VERSION: "2.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
