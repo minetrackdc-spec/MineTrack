@@ -1,0 +1,29 @@
+name: MineTrack Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['android-apk-*']
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    if: github.repository == 'minetrackdc-spec/MineTrack'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ANDROID_API: '35'
+      BUILD_TOOLS: '35.0.0'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Android build tools
+        run: sdkmanager "platforms;android-$ANDROID_API" "build-tools;$BUILD_TOOLS"
+      - name: Build and verify signed test APK
+        run: bash android/build-apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MineTrack-Android-APK
+          path: android/out/MineTrack.apk
+          if-no-files-found: error
