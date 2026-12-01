@@ -2,6 +2,7 @@ import SwiftUI
 import WebKit
 import UserNotifications
 import AuthenticationServices
+import CryptoKit
 
 @main
 struct MineTrackApp: App {
@@ -80,6 +81,7 @@ private struct MineTrackWebView: UIViewRepresentable {
         configuration.websiteDataStore = .default()
         configuration.userContentController.add(context.coordinator, name: "minetrackPush")
         configuration.userContentController.add(context.coordinator, name: "minetrackApple")
+        configuration.userContentController.add(context.coordinator, name: "minetrackGoogle")
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         context.coordinator.webView = webView
@@ -93,13 +95,16 @@ private struct MineTrackWebView: UIViewRepresentable {
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "minetrackPush")
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "minetrackApple")
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "minetrackGoogle")
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler,
-                             ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+                             ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding,
+                             ASWebAuthenticationPresentationContextProviding {
         private let onFailure: () -> Void
         weak var webView: WKWebView?
         private var appleAuthorization: ASAuthorizationController?
+        private var googleAuthorization: ASWebAuthenticationSession?
 
         init(onFailure: @escaping () -> Void) {
             self.onFailure = onFailure
@@ -118,6 +123,11 @@ private struct MineTrackWebView: UIViewRepresentable {
             guard message.frameInfo.isMainFrame,
                   message.frameInfo.securityOrigin.protocol == "https",
                   message.frameInfo.securityOrigin.host == MineTrackWebView.home.host else { return }
+            if message.name == "minetrackGoogle" {
+                guard message.body as? String == "login" else { return }
+                signInWithGoogle()
+                return
+            }
             if message.name == "minetrackApple" {
                 guard appleAuthorization == nil, let nonce = message.body as? String,
                       nonce.range(of: "^[A-Za-z0-9_-]{43}$", options: .regularExpression) != nil,
@@ -145,6 +155,43 @@ private struct MineTrackWebView: UIViewRepresentable {
 
         func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
             webView?.window ?? ASPresentationAnchor()
+        }
+
+        func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+            webView?.window ?? ASPresentationAnchor()
+        }
+
+        private func signInWithGoogle() {
+            guard googleAuthorization == nil, webView?.window != nil else { return }
+            let verifier = (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").lowercased()
+            let challenge = SHA256.hash(data: Data(verifier.utf8)).map { String(format: "%02x", $0) }.joined()
+            var url = URLComponents(url: MineTrackWebView.home, resolvingAgainstBaseURL: false)!
+            url.path = "/api/auth/oauth/google"
+            url.queryItems = [URLQueryItem(name: "native_challenge", value: challenge)]
+            guard let startURL = url.url else { return }
+            let session = ASWebAuthenticationSession(url: startURL, callbackURLScheme: "minetrack-auth") { [weak self] callback, _ in
+                DispatchQueue.main.async {
+                    self?.googleAuthorization = nil
+                    let result = callback.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
+                    let values = result?.scheme == "minetrack-auth" && result?.host == "google" ? result?.queryItems : nil
+                    let grant = values?.first(where: { $0.name == "grant" })?.value
+                    let error = values?.first(where: { $0.name == "error" })?.value
+                    self?.finishGoogle(grant.map { ["grant": $0, "verifier": verifier] } ?? ["error": error ?? "failed"])
+                }
+            }
+            session.presentationContextProvider = self
+            googleAuthorization = session
+            if !session.start() {
+                googleAuthorization = nil
+                finishGoogle(["error": "failed"])
+            }
+        }
+
+        private func finishGoogle(_ result: [String: String]) {
+            guard webView?.url?.host == MineTrackWebView.home.host,
+                  let data = try? JSONEncoder().encode(result),
+                  let encoded = String(data: data, encoding: .utf8) else { return }
+            webView?.evaluateJavaScript("window.dispatchEvent(new CustomEvent('minetrack:google-auth', {detail: \(encoded)}))")
         }
 
         func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
