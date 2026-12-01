@@ -133,19 +133,43 @@ export default function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [googleAvailable, setGoogleAvailable] = useState(false);
-  const oauthError = new URLSearchParams(window.location.search).get('oauth_error');
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [oauthError, setOauthError] = useState(() => new URLSearchParams(window.location.search).get('oauth_error'));
+  const googleBridge = window.webkit?.messageHandlers?.minetrackGoogle;
 
   useEffect(() => {
     let active = true;
     const agent = navigator.userAgent;
     // Google rejects sign-in embedded in the current iOS WKWebView.
-    if (!(/iPhone|iPad|iPod|Macintosh/.test(agent) && /Mobile\//.test(agent) && !/Safari\//.test(agent))) {
+    const embeddedIOS = /iPhone|iPad|iPod|Macintosh/.test(agent) && /Mobile\//.test(agent) && !/Safari\//.test(agent);
+    if (!embeddedIOS || googleBridge) {
       api.get('/auth/oauth/providers').then(({ data }) => {
         if (active) setGoogleAvailable(data.google === true);
       }).catch(() => {});
     }
     return () => { active = false; };
-  }, []);
+  }, [googleBridge]);
+
+  useEffect(() => {
+    if (!googleBridge) return;
+    async function finish(event) {
+      try {
+        const { grant, verifier, error } = event.detail || {};
+        if (!grant || !verifier) {
+          setOauthError(error === 'account' ? 'account' : 'failed');
+          return;
+        }
+        await api.post('/auth/oauth/google/native', { grant, verifier });
+        window.location.assign('/');
+      } catch {
+        setOauthError('failed');
+      } finally {
+        setGoogleBusy(false);
+      }
+    }
+    window.addEventListener('minetrack:google-auth', finish);
+    return () => window.removeEventListener('minetrack:google-auth', finish);
+  }, [googleBridge]);
   const { login, register } = useAuth();
 
   const [mode, setMode] = useState('login'); // 'login' | 'signup'
@@ -279,9 +303,16 @@ export default function LoginPage() {
                   {busy && <Loader2 size={18} className="login__spin" />} {busy ? t('login.submitting') : t('login.submit')}
                 </button>
               </form>
-              {googleAvailable && (
-                <a className="login__provider" href="/api/auth/oauth/google">{t('googleAuth.button')}</a>
-              )}
+              {googleAvailable && (googleBridge ? (
+                <button type="button" className="login__provider" disabled={googleBusy || busy || !online} onClick={() => {
+                  setOauthError(null);
+                  setGoogleBusy(true);
+                  try { googleBridge.postMessage('login'); } catch {
+                    setGoogleBusy(false);
+                    setOauthError('failed');
+                  }
+                }}>{t('googleAuth.button')}</button>
+              ) : <a className="login__provider" href="/api/auth/oauth/google">{t('googleAuth.button')}</a>)}
               <AppleAccountButton className="login__provider" />
               {oauthError && <p className="login__error" role="alert">
                 {t(oauthError === 'account' ? 'googleAuth.account' : 'googleAuth.failed')}
