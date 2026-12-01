@@ -4,6 +4,7 @@ aiosqlite==0.22.1
 pydantic==2.14.4
 python-dotenv==1.2.4
 bcrypt==5.0.0
-PyJWT==2.15.1
+PyJWT[crypto]==2.15.1
+httpx[http2]==0.28.1
 python-multipart==0.0.34
 pg8000==1.31.6

@@ -57,6 +57,9 @@ export const authAPI = {
   logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me'),
   updateProfilePhoto: (photo) => api.put('/auth/profile-photo', { photo }),
+  pushStatus: () => api.get('/auth/push/status'),
+  savePushDevice: (token) => api.put('/auth/push/device', { token }),
+  removePushDevice: (token) => api.delete('/auth/push/device', { data: { token } }),
 };
 
 // ─── Dashboard ───────────────────────────────────────────────────────────
