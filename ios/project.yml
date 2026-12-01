@@ -8,6 +8,10 @@ targets:
     platform: iOS
     sources:
       - Sources
+    entitlements:
+      path: MineTrack.entitlements
+      properties:
+        aps-environment: production
     info:
       path: Info.plist
       properties:
