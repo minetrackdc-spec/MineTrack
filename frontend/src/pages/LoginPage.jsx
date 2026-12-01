@@ -95,8 +95,8 @@ box-shadow:0 6px 16px rgba(238, 155, 95,.22);cursor:pointer;transition:filter .1
 .login__chip{border:0;border-radius:999px;padding:.45rem .85rem;background:#F4F5F7;color:var(--txt);font:inherit;font-size:.85rem;cursor:pointer}
 .login__chip:hover{background:#ECEDF0}
 .login__chip.is-active{background:#FFF1E6;color:#A65218;font-weight:600}
-.login__tabs{display:grid;grid-template-columns:1fr 1fr;gap:.25rem;padding:.25rem;margin-bottom:1rem;border-radius:999px;background:#F4F5F7}
-.login__tab{border:0;border-radius:999px;padding:.55rem .75rem;background:transparent;color:var(--muted);font:inherit;font-size:.9rem;cursor:pointer}
+.login__tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem;padding:.25rem;margin-bottom:1rem;border-radius:16px;background:#F4F5F7}
+.login__tab{min-width:0;min-height:44px;border:0;border-radius:12px;padding:.45rem .4rem;background:transparent;color:var(--muted);font:inherit;font-size:.9rem;cursor:pointer;overflow-wrap:anywhere}
 .login__tab.is-active{background:#fff;color:var(--txt);font-weight:600;box-shadow:0 1px 3px rgba(17,18,20,.08)}
 .login__notice{margin:1rem 0 0;padding:.75rem .9rem;border-radius:12px;background:#E7F7EF;color:#047857;font-size:.85rem}
 .login__form select{width:100%;padding:.75rem .9rem;border:1px solid transparent;border-radius:12px;background:#F7F8FA;color:var(--txt);font:inherit;font-size:.95rem}
@@ -120,7 +120,12 @@ border:1px solid var(--line);border-radius:12px;color:var(--txt);background:var(
 @media (prefers-reduced-motion:reduce){.login__spin{animation:none}}
 @media (max-width:900px){.login{grid-template-columns:1fr}.login__visual{min-height:9rem}
 .login__visual::after{background:linear-gradient(to bottom,transparent 18%,var(--shaft) 98%,var(--shaft))}
-.login__panel{padding:4rem 1rem 2rem}.login__langpos{top:1rem;right:1rem}}
+.login__panel{display:grid;justify-items:center;align-content:start;gap:1rem;padding:.75rem 1rem 2rem}
+.login__langpos{position:relative;inset:auto;width:min(28rem,100%);text-align:end}
+.login__card{padding:clamp(1rem,5vw,2rem)}
+.login__chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.login__chip{min-width:0;min-height:44px;padding:.4rem .35rem;border-radius:12px;overflow-wrap:anywhere}
+.login__chip:last-child:nth-child(odd){grid-column:1 / -1}}
 `;
 
 export default function LoginPage() {
