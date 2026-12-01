@@ -2,6 +2,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { authAPI } from '../api';
 import { setOfflineAccount } from '../utils/offlineQueue';
+import { savedPushToken, storePushToken } from '../utils/iosPush';
 
 const AuthContext = createContext(null);
 
@@ -33,6 +34,11 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
+    const token = user && savedPushToken(user.sub);
+    if (token) {
+      await authAPI.removePushDevice(token);
+      storePushToken(user.sub, null);
+    }
     await authAPI.logout();
     setOfflineAccount(null);
     setUser(null);

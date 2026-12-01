@@ -14,11 +14,11 @@ from pathlib import Path
 from contextlib import asynccontextmanager
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Request, Response, Depends
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from dotenv import load_dotenv
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from models import (
     UserCreate, UserLogin, ProfilePhotoUpdate,
@@ -32,6 +32,7 @@ from models import (
 )
 import database
 import google_oauth
+import apple_push
 from assistant import AssistantRequest, decide as decide_assistant_task, local_decision
 from routers import operations
 from auth_utils import (
@@ -66,6 +67,12 @@ TABLES = {
             created_at TEXT,
             status TEXT DEFAULT 'active',
             profile_photo TEXT
+        )
+    """,
+    "ios_push_devices": """
+        CREATE TABLE IF NOT EXISTS ios_push_devices (
+            token TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE
         )
     """,
     "pegs": """
@@ -739,6 +746,39 @@ async def update_profile_photo(body: ProfilePhotoUpdate, current_user: dict = De
     return {"profile_photo": body.photo}
 
 
+class PushDevice(BaseModel):
+    token: str = Field(min_length=32, max_length=256, pattern=r"^[a-f0-9]+$")
+
+
+@app.get("/api/auth/push/status")
+async def ios_push_status(current_user: dict = Depends(get_current_user)):
+    return {"available": apple_push.configured() and current_user["role"] in {"admin", "supervisor"}}
+
+
+@app.put("/api/auth/push/device")
+async def save_ios_push_device(body: PushDevice, current_user: dict = Depends(get_current_user)):
+    if not apple_push.configured():
+        raise HTTPException(status_code=503, detail="Notifications iPhone indisponibles")
+    if current_user["role"] not in {"admin", "supervisor"}:
+        raise HTTPException(status_code=403, detail="Notifications indisponibles pour ce rôle")
+    async with database.connect() as db:
+        await db.execute(
+            "INSERT INTO ios_push_devices(token, user_id) VALUES (?, ?) "
+            "ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id",
+            (body.token, current_user["sub"]),
+        )
+        await db.commit()
+    return {"enabled": True}
+
+
+@app.delete("/api/auth/push/device")
+async def remove_ios_push_device(body: PushDevice, current_user: dict = Depends(get_current_user)):
+    async with database.connect() as db:
+        await db.execute("DELETE FROM ios_push_devices WHERE token=? AND user_id=?", (body.token, current_user["sub"]))
+        await db.commit()
+    return {"enabled": False}
+
+
 @app.post("/api/assistant")
 async def run_assistant(body: AssistantRequest, request: Request, current_user: dict = Depends(get_current_user)):
     can_view_users = current_user["role"] in {"admin", "supervisor"}
@@ -1073,7 +1113,7 @@ def make_generic_routes(route_name: str, table: str, ModelClass, fields: list):
                 return rows_to_list(rows, cur)
 
     @app.post(f"/api/{route_name}")
-    async def create_item(body: ModelClass, current_user: dict = Depends(write_access)):
+    async def create_item(body: ModelClass, background_tasks: BackgroundTasks, current_user: dict = Depends(write_access)):
         uid = str(uuid.uuid4())
         now = datetime.now(timezone.utc).isoformat()
         data = body.model_dump()
@@ -1083,6 +1123,8 @@ def make_generic_routes(route_name: str, table: str, ModelClass, fields: list):
         async with database.connect() as db:
             await db.execute(f"INSERT INTO {table} ({cols}) VALUES ({placeholders})", values)
             await db.commit()
+        if route_name in apple_push.MESSAGES:
+            background_tasks.add_task(apple_push.notify_managers, route_name, current_user["sub"])
         return {"id": uid, **data, "created_at": now}
 
     @app.get(f"/api/{route_name}/{{item_id}}")
