@@ -12,6 +12,8 @@ targets:
       path: MineTrack.entitlements
       properties:
         aps-environment: production
+        com.apple.developer.applesignin:
+          - Default
     info:
       path: Info.plist
       properties:
