@@ -1,12 +1,43 @@
 import SwiftUI
 import WebKit
+import UserNotifications
 
 @main
 struct MineTrackApp: App {
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
     var body: some Scene {
         WindowGroup {
             MineTrackView()
         }
+    }
+}
+
+final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    static let tokenEvent = Notification.Name("MineTrackPushToken")
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+        let hex = token.map { String(format: "%02x", $0) }.joined()
+        NotificationCenter.default.post(name: Self.tokenEvent, object: hex)
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        NotificationCenter.default.post(name: Self.tokenEvent, object: nil)
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound])
     }
 }
 
@@ -46,8 +77,10 @@ private struct MineTrackWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
+        configuration.userContentController.add(context.coordinator, name: "minetrackPush")
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
+        context.coordinator.webView = webView
         webView.allowsBackForwardNavigationGestures = true
         webView.load(URLRequest(url: Self.home))
         return webView
@@ -55,11 +88,41 @@ private struct MineTrackWebView: UIViewRepresentable {
 
     func updateUIView(_ webView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "minetrackPush")
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         private let onFailure: () -> Void
+        weak var webView: WKWebView?
 
         init(onFailure: @escaping () -> Void) {
             self.onFailure = onFailure
+            super.init()
+            NotificationCenter.default.addObserver(self, selector: #selector(receiveToken(_:)),
+                                                   name: PushDelegate.tokenEvent, object: nil)
+        }
+
+        @objc private func receiveToken(_ notification: Notification) {
+            guard webView?.url?.host == MineTrackWebView.home.host else { return }
+            let value = (notification.object as? String).map { "'\($0)'" } ?? "null"
+            webView?.evaluateJavaScript("window.dispatchEvent(new CustomEvent('minetrack:ios-push', {detail: \(value)}))")
+        }
+
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.frameInfo.isMainFrame,
+                  message.frameInfo.securityOrigin.protocol == "https",
+                  message.frameInfo.securityOrigin.host == MineTrackWebView.home.host,
+                  message.body as? String == "enable" else { return }
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                DispatchQueue.main.async {
+                    if granted {
+                        UIApplication.shared.registerForRemoteNotifications()
+                    } else {
+                        NotificationCenter.default.post(name: PushDelegate.tokenEvent, object: nil)
+                    }
+                }
+            }
         }
 
         func webView(
