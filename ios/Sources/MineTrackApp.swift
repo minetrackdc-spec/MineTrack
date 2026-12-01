@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import UserNotifications
+import AuthenticationServices
 
 @main
 struct MineTrackApp: App {
@@ -78,6 +79,7 @@ private struct MineTrackWebView: UIViewRepresentable {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
         configuration.userContentController.add(context.coordinator, name: "minetrackPush")
+        configuration.userContentController.add(context.coordinator, name: "minetrackApple")
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         context.coordinator.webView = webView
@@ -90,11 +92,14 @@ private struct MineTrackWebView: UIViewRepresentable {
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "minetrackPush")
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "minetrackApple")
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler,
+                             ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
         private let onFailure: () -> Void
         weak var webView: WKWebView?
+        private var appleAuthorization: ASAuthorizationController?
 
         init(onFailure: @escaping () -> Void) {
             self.onFailure = onFailure
@@ -112,8 +117,21 @@ private struct MineTrackWebView: UIViewRepresentable {
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.frameInfo.isMainFrame,
                   message.frameInfo.securityOrigin.protocol == "https",
-                  message.frameInfo.securityOrigin.host == MineTrackWebView.home.host,
-                  message.body as? String == "enable" else { return }
+                  message.frameInfo.securityOrigin.host == MineTrackWebView.home.host else { return }
+            if message.name == "minetrackApple" {
+                guard appleAuthorization == nil, let nonce = message.body as? String,
+                      nonce.range(of: "^[A-Za-z0-9_-]{43}$", options: .regularExpression) != nil,
+                      webView?.window != nil else { return }
+                let request = ASAuthorizationAppleIDProvider().createRequest()
+                request.nonce = nonce
+                let controller = ASAuthorizationController(authorizationRequests: [request])
+                controller.delegate = self
+                controller.presentationContextProvider = self
+                appleAuthorization = controller
+                controller.performRequests()
+                return
+            }
+            guard message.name == "minetrackPush", message.body as? String == "enable" else { return }
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
                 DispatchQueue.main.async {
                     if granted {
@@ -123,6 +141,32 @@ private struct MineTrackWebView: UIViewRepresentable {
                     }
                 }
             }
+        }
+
+        func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+            webView?.window ?? ASPresentationAnchor()
+        }
+
+        func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+            let token = (authorization.credential as? ASAuthorizationAppleIDCredential)?.identityToken
+                .flatMap { String(data: $0, encoding: .utf8) }
+            finishApple(token)
+        }
+
+        func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+            finishApple(nil)
+        }
+
+        private func finishApple(_ token: String?) {
+            appleAuthorization = nil
+            guard webView?.url?.host == MineTrackWebView.home.host else { return }
+            let encoded: String
+            if let token, let data = try? JSONEncoder().encode(token), let value = String(data: data, encoding: .utf8) {
+                encoded = value
+            } else {
+                encoded = "null"
+            }
+            webView?.evaluateJavaScript("window.dispatchEvent(new CustomEvent('minetrack:apple-auth', {detail: \(encoded)}))")
         }
 
         func webView(
