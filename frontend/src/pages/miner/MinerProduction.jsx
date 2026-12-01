@@ -1,14 +1,15 @@
-import { useToast } from '../../contexts/ToastContext';
+import { productionAPI } from '../../api';
+import { useMinerSubmission } from './useMinerSubmission';
 import { Truck, Save } from 'lucide-react';
 
 export default function MinerProduction() {
-  const { toast } = useToast();
+  const { busy, submit } = useMinerSubmission();
   
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    toast("Voyage de production enregistré", "success");
-    e.target.reset();
-  };
+  const handleSubmit = (event) => submit(event, (fields, date) => productionAPI.create({
+    peg_id: fields.get('peg_id').trim(), equipment_id: fields.get('equipment_id').trim(),
+    material_type: fields.get('material_type'), shift: fields.get('shift'), date,
+    tonnage: Number(fields.get('tonnage')), volume_m3: Number(fields.get('volume_m3')),
+  }), "Voyage de production enregistré.");
 
   return (
     <div>
@@ -24,17 +25,17 @@ export default function MinerProduction() {
           
           <div className="form-group">
             <label className="form-label">Engin / Camion (Numéro ID)</label>
-            <input type="text" className="form-input" placeholder="Ex: DT-405" required />
+            <input type="text" className="form-input" name="equipment_id" placeholder="Ex: DT-405" required />
           </div>
           
           <div className="form-group">
             <label className="form-label">Tonnage estimé (t)</label>
-            <input type="number" step="0.5" className="form-input" placeholder="0.0" required />
+            <input name="tonnage" type="number" step="any" min="0.01" className="form-input" placeholder="0.0" required />
           </div>
           
           <div className="form-group">
             <label className="form-label">Type de matériau transporté</label>
-            <select className="form-select" required>
+            <select name="material_type" className="form-select" required>
               <option value="minerai">Minerai Haute Teneur</option>
               <option value="minerai_bas">Minerai Basse Teneur</option>
               <option value="stérile">Stérile (Waste)</option>
@@ -42,7 +43,10 @@ export default function MinerProduction() {
             </select>
           </div>
           
-          <button type="submit" style={{ 
+          <label className="form-group"><span className="form-label">ID PEG</span><input name="peg_id" className="form-input" required /></label>
+          <label className="form-group"><span className="form-label">Volume (m³)</span><input name="volume_m3" type="number" step="any" min="0.01" className="form-input" required /></label>
+          <label className="form-group"><span className="form-label">Poste</span><select name="shift" className="form-select"><option value="day">Jour</option><option value="night">Nuit</option></select></label>
+          <button type="submit" disabled={busy} style={{
             width: '100%', padding: '1rem', marginTop: '1rem', 
             background: 'linear-gradient(135deg, var(--color-ore), var(--color-ore-dark))', 
             color: 'white', border: 'none', borderRadius: 'var(--radius-md)', 
@@ -51,30 +55,11 @@ export default function MinerProduction() {
             boxShadow: '0 4px 12px rgba(238, 155, 95, 0.3)', transition: 'all 0.2s ease'
           }}>
             <Save size={20} />
-            Enregistrer le Voyage
+            {busy ? 'Envoi…' : "Enregistrer le Voyage"}
           </button>
         </form>
       </div>
 
-      {/* Mock Data History */}
-      <div style={{ marginTop: '2rem' }}>
-        <h4 style={{ color: 'var(--color-stone)', marginBottom: '1rem', fontSize: '0.9rem', textTransform: 'uppercase' }}>Derniers Voyages (Aujourd'hui)</h4>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          {[
-            { id: '1', engin: 'DT-405', type: 'Minerai Haute Teneur', tons: '32.5', time: '14:30' },
-            { id: '2', engin: 'DT-402', type: 'Stérile (Waste)', tons: '30.0', time: '11:15' },
-            { id: '3', engin: 'DT-405', type: 'Minerai Haute Teneur', tons: '31.8', time: '09:45' }
-          ].map(record => (
-            <div key={record.id} style={{ display: 'flex', justifyContent: 'space-between', background: 'rgba(17,18,20,0.03)', padding: '1rem', borderRadius: 'var(--radius-md)', borderLeft: '3px solid var(--color-ore)' }}>
-              <div>
-                <strong style={{ color: 'var(--color-white)', display: 'block' }}>{record.engin}</strong>
-                <span style={{ color: 'var(--color-stone)', fontSize: '0.8rem' }}>{record.type} | {record.tons}t</span>
-              </div>
-              <span style={{ color: 'var(--color-chalk)', fontSize: '0.8rem', fontWeight: 600 }}>{record.time}</span>
-            </div>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }

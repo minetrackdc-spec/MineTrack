@@ -1,16 +1,16 @@
+import { incidentsAPI } from '../../api';
+import { useMinerSubmission } from './useMinerSubmission';
 import { useState } from 'react';
-import { useToast } from '../../contexts/ToastContext';
 import { Siren, AlertTriangle } from 'lucide-react';
 
 export default function MinerIncident() {
-  const { toast } = useToast();
+  const { busy, submit, user } = useMinerSubmission();
   const [data, setData] = useState({ title: '', severity: 'high', location: '' });
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    toast("ALERTE ENVOYÉE AU SUPERVISEUR", "success");
-    setData({ title: '', severity: 'high', location: '' });
-  };
+  const handleSubmit = (event) => submit(event, (fields, date) => incidentsAPI.create({
+    ...data, location: data.location.trim(),
+    description: fields.get('description').trim(), date, reported_by: user?.email,
+  }), "Incident enregistré.", () => setData({ title: '', severity: 'high', location: '' }));
 
   return (
     <div>
@@ -52,7 +52,8 @@ export default function MinerIncident() {
             <input type="text" className="form-input" placeholder="Ex: Niveau 3, Galerie Ouest" value={data.location} onChange={e => setData({...data, location: e.target.value})} required />
           </div>
           
-          <button type="submit" style={{ 
+          <label className="form-group"><span className="form-label">Description</span><textarea name="description" className="form-textarea" required /></label>
+          <button type="submit" disabled={busy} style={{
             width: '100%', padding: '1.25rem', marginTop: '1.5rem', 
             background: 'linear-gradient(135deg, var(--color-danger), #991B1B)', 
             color: 'white', border: 'none', borderRadius: 'var(--radius-md)', 
@@ -61,7 +62,7 @@ export default function MinerIncident() {
             boxShadow: '0 4px 15px rgba(239, 68, 68, 0.4)', textTransform: 'uppercase', letterSpacing: '0.05em'
           }}>
             <AlertTriangle size={24} />
-            Déclencher l'alerte
+            {busy ? 'Envoi…' : "Déclencher l'alerte"}
           </button>
         </form>
       </div>
