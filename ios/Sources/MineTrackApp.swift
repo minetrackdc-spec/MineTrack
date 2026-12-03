@@ -129,9 +129,13 @@ private struct MineTrackWebView: UIViewRepresentable {
                 return
             }
             if message.name == "minetrackApple" {
-                guard appleAuthorization == nil, let nonce = message.body as? String,
+                guard appleAuthorization == nil else { return }
+                guard let nonce = message.body as? String,
                       nonce.range(of: "^[A-Za-z0-9_-]{43}$", options: .regularExpression) != nil,
-                      webView?.window != nil else { return }
+                      let window = webView?.window, !window.isHidden else {
+                    sendAppleResult(["error": "unavailable"])
+                    return
+                }
                 let request = ASAuthorizationAppleIDProvider().createRequest()
                 request.nonce = nonce
                 let controller = ASAuthorizationController(authorizationRequests: [request])
@@ -201,18 +205,31 @@ private struct MineTrackWebView: UIViewRepresentable {
         }
 
         func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
-            finishApple(nil)
+            appleAuthorization = nil
+            let nativeError = error as NSError
+            if nativeError.domain == ASAuthorizationError.errorDomain {
+                sendAppleResult([
+                    "error": nativeError.code == ASAuthorizationError.Code.canceled.rawValue ? "cancelled" : "failed",
+                    "code": String(nativeError.code),
+                ])
+            } else {
+                sendAppleResult(["error": "failed"])
+            }
         }
 
         private func finishApple(_ token: String?) {
             appleAuthorization = nil
-            guard webView?.url?.host == MineTrackWebView.home.host else { return }
-            let encoded: String
-            if let token, let data = try? JSONEncoder().encode(token), let value = String(data: data, encoding: .utf8) {
-                encoded = value
+            if let token {
+                sendAppleResult(token)
             } else {
-                encoded = "null"
+                sendAppleResult(["error": "failed"])
             }
+        }
+
+        private func sendAppleResult<Result: Encodable>(_ result: Result) {
+            guard webView?.url?.host == MineTrackWebView.home.host else { return }
+            guard let data = try? JSONEncoder().encode(result),
+                  let encoded = String(data: data, encoding: .utf8) else { return }
             webView?.evaluateJavaScript("window.dispatchEvent(new CustomEvent('minetrack:apple-auth', {detail: \(encoded)}))")
         }
 
