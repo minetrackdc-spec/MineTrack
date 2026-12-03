@@ -8,9 +8,16 @@ const api = axios.create({
 });
 
 const MUTATING_METHODS = ['post', 'put', 'patch', 'delete'];
+const ONLINE_ONLY_ENDPOINT = /^\/(?:auth|assistant|supervisor\/users)(?:\/|\?|$)/;
 
 api.interceptors.request.use((config) => {
-  config.offlineAccount ??= getOfflineAccount();
+  if (!config.offlineReplay && MUTATING_METHODS.includes(config.method)
+      && !ONLINE_ONLY_ENDPOINT.test(config.url || '')) {
+    config.offlineAccount = getOfflineAccount();
+    if (config.offlineAccount) {
+      config.headers.set('X-MineTrack-Account', config.offlineAccount);
+    }
+  }
   return config;
 });
 
@@ -18,23 +25,17 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const config = error.config || {};
-    const method = (config.method || '').toLowerCase();
-    // Pas de réponse du tout = vraie coupure réseau (pas une erreur 4xx/5xx du serveur).
-    const isNetworkFailure = !error.response;
+    const isNetworkFailure = !error.response && ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error.code);
 
-    const url = config.url || '';
-    const isAccountEndpoint = /^\/(?:auth(?:\/|$)|supervisor\/users(?:\/|\?|$))/.test(url);
-
-    if (isNetworkFailure && MUTATING_METHODS.includes(method) && config.offlineAccount
-        && !config.offlineReplay && !isAccountEndpoint) {
+    if (isNetworkFailure && config.offlineAccount && !config.offlineReplay) {
       try {
         const data = config.data ? JSON.parse(config.data) : {};
-        await enqueueRequest({ account: config.offlineAccount, method, url, data });
+        const entry = await enqueueRequest({ account: config.offlineAccount, method: config.method, url: config.url, data });
         window.dispatchEvent(new CustomEvent('minetrack:offline-queued'));
         // On résout comme si la requête avait réussi : l'écran ne bloque pas le mineur/géologue
         // sur le terrain. La synchronisation réelle se fait dès que la connexion revient.
         return Promise.resolve({
-          data: { ...data, id: `offline-${Date.now()}`, _offline_queued: true },
+          data: { ...data, id: `offline-${entry.id}`, _offline_queued: true },
           status: 202,
           statusText: 'Queued Offline',
           headers: {},

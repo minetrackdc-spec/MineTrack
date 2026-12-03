@@ -1,4 +1,5 @@
-import { useId } from 'react';
+import { Camera, Images } from 'lucide-react';
+import './BreakdownPhotos.css';
 
 const MAX_PHOTOS = 3;
 const MAX_PHOTO_LENGTH = 400_000;
@@ -42,7 +43,6 @@ export function BreakdownPhotoGallery({ photos, onRemove }) {
 }
 
 export default function BreakdownPhotos({ photos, onChange, processing, onProcessing, disabled, onError }) {
-  const id = useId();
   const remaining = MAX_PHOTOS - photos.length;
 
   async function addPhotos(event) {
@@ -63,18 +63,28 @@ export default function BreakdownPhotos({ photos, onChange, processing, onProces
   }
 
   return (
-    <fieldset disabled={disabled || processing} style={{ minWidth: 0, margin: '0.75rem 0', padding: '0.75rem' }}>
-      <legend>Photos de la panne ({photos.length}/{MAX_PHOTOS}, facultatif)</legend>
-      <BreakdownPhotoGallery photos={photos} onRemove={index => onChange(photos.filter((_, i) => i !== index))} />
-      {remaining > 0 && (
-        <div style={{ display: 'grid', gap: '0.5rem', marginTop: '0.5rem' }}>
-          <label htmlFor={`${id}-files`}>Choisir des photos</label>
-          <input id={`${id}-files`} type="file" accept="image/*" multiple onChange={addPhotos} style={{ maxWidth: '100%' }} />
-          <label htmlFor={`${id}-camera`}>Prendre une photo</label>
-          <input id={`${id}-camera`} type="file" accept="image/*" capture="environment" onChange={addPhotos} style={{ maxWidth: '100%' }} />
-        </div>
-      )}
-      {processing && <span role="status">Préparation des photos…</span>}
+    <fieldset className="breakdown-photos" disabled={disabled || processing}>
+      <legend>Photos de la panne <span>· facultatif</span></legend>
+      <div className="breakdown-photos__body">
+        {remaining > 0 && (
+          <div className="breakdown-photos__actions">
+            <label className="breakdown-photos__action">
+              <Images size={18} aria-hidden="true" /> Galerie
+              <input type="file" accept="image/*" multiple onChange={addPhotos} />
+            </label>
+            <label className="breakdown-photos__action">
+              <Camera size={18} aria-hidden="true" /> Appareil photo
+              <input type="file" accept="image/*" capture="environment" onChange={addPhotos} />
+            </label>
+          </div>
+        )}
+        {photos.length > 0 && (
+          <BreakdownPhotoGallery photos={photos} onRemove={index => onChange(photos.filter((_, i) => i !== index))} />
+        )}
+        <span className="breakdown-photos__count" role="status">
+          {processing ? 'Préparation des photos…' : `${photos.length} / ${MAX_PHOTOS} photos`}
+        </span>
+      </div>
     </fieldset>
   );
 }
