@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { authAPI } from '../api';
 import { setOfflineAccount } from '../utils/offlineQueue';
 import { savedPushToken, storePushToken } from '../utils/iosPush';
@@ -9,19 +9,45 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const sessionVersion = useRef(0);
 
   useEffect(() => {
-    authAPI.me()
-      .then((res) => {
-        setOfflineAccount(res.data.sub);
-        setUser(res.data);
-      })
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false));
+    let active = true;
+    let retryOnReconnect = true;
+
+    const restoreSession = async () => {
+      if (!retryOnReconnect) return;
+      if (!navigator.onLine) {
+        setLoading(false);
+        return;
+      }
+      retryOnReconnect = false;
+      const version = sessionVersion.current;
+      try {
+        const { data } = await authAPI.me();
+        if (!active || version !== sessionVersion.current) return;
+        setOfflineAccount(data.sub);
+        setUser(data);
+      } catch (error) {
+        if (active && version === sessionVersion.current) {
+          retryOnReconnect = error.code === 'ERR_NETWORK';
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    window.addEventListener('online', restoreSession);
+    restoreSession();
+    return () => {
+      active = false;
+      window.removeEventListener('online', restoreSession);
+    };
   }, []);
 
   const login = async (credentials) => {
     const res = await authAPI.login(credentials);
+    sessionVersion.current++;
     setOfflineAccount(res.data.sub);
     setUser(res.data);
     return res.data;
@@ -40,6 +66,7 @@ export function AuthProvider({ children }) {
       storePushToken(user.sub, null);
     }
     await authAPI.logout();
+    sessionVersion.current++;
     setOfflineAccount(null);
     setUser(null);
   };

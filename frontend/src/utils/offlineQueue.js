@@ -29,39 +29,34 @@ function openDB() {
   });
 }
 
-export async function enqueueRequest({ account, method, url, data }) {
+async function runRequest(mode, operation) {
   const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const entry = { account, method, url, data, created_at: new Date().toISOString() };
-    const req = store.add(entry);
-    req.onsuccess = () => resolve({ ...entry, id: req.result });
-    req.onerror = () => reject(req.error);
-  });
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, mode);
+      const request = operation(tx.objectStore(STORE_NAME));
+      tx.oncomplete = () => resolve(request.result);
+      tx.onabort = () => reject(tx.error || new Error('Transaction hors ligne interrompue'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function enqueueRequest({ account, method, url, data }) {
+  const entry = { account, method, url, data, created_at: new Date().toISOString() };
+  const id = await runRequest('readwrite', (store) => store.add(entry));
+  return { ...entry, id };
 }
 
 export async function getQueue(account) {
   if (!account) return [];
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.getAll();
-    req.onsuccess = () => resolve((req.result || []).filter((entry) => entry.account === account));
-    req.onerror = () => reject(req.error);
-  });
+  const entries = await runRequest('readonly', (store) => store.getAll());
+  return entries.filter((entry) => entry.account === account);
 }
 
 export async function removeFromQueue(id) {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.delete(id);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
+  await runRequest('readwrite', (store) => store.delete(id));
 }
 
 export async function getQueueCount() {

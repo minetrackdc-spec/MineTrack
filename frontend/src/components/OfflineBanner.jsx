@@ -25,10 +25,14 @@ export default function OfflineBanner() {
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
     const handleQueued = () => refreshCount();
-    const handleSynced = () => {
+    let successTimeout;
+    const handleSynced = ({ detail }) => {
       refreshCount();
-      setJustSynced(true);
-      setTimeout(() => setJustSynced(false), 4000);
+      clearTimeout(successTimeout);
+      setJustSynced(detail.failed === 0);
+      if (detail.failed === 0) {
+        successTimeout = setTimeout(() => setJustSynced(false), 4000);
+      }
     };
 
     window.addEventListener('online', handleOnline);
@@ -43,32 +47,37 @@ export default function OfflineBanner() {
       window.removeEventListener('minetrack:offline-queued', handleQueued);
       window.removeEventListener('minetrack:offline-synced', handleSynced);
       clearInterval(poll);
+      clearTimeout(successTimeout);
     };
   }, [refreshCount]);
 
   const handleManualSync = async () => {
     setSyncing(true);
-    await syncOfflineQueue();
-    refreshCount();
-    setSyncing(false);
+    try {
+      await syncOfflineQueue();
+      refreshCount();
+    } finally {
+      setSyncing(false);
+    }
   };
 
+  const showSuccess = justSynced && pending === 0;
   if (isOnline && pending === 0 && !justSynced) return null;
 
   return (
     <div style={{
       position: 'sticky', top: 0, zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center',
       gap: '0.6rem', padding: '0.5rem 1rem', fontSize: '0.8rem', fontWeight: 600,
-      background: !isOnline ? 'rgba(239,68,68,0.15)' : justSynced ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)',
-      borderBottom: `1px solid ${!isOnline ? 'rgba(239,68,68,0.4)' : justSynced ? 'rgba(16,185,129,0.4)' : 'rgba(245,158,11,0.4)'}`,
-      color: !isOnline ? '#f87171' : justSynced ? '#34d399' : '#fbbf24',
+      background: !isOnline ? 'rgba(239,68,68,0.15)' : showSuccess ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)',
+      borderBottom: `1px solid ${!isOnline ? 'rgba(239,68,68,0.4)' : showSuccess ? 'rgba(16,185,129,0.4)' : 'rgba(245,158,11,0.4)'}`,
+      color: !isOnline ? '#f87171' : showSuccess ? '#34d399' : '#fbbf24',
     }}>
       {!isOnline ? (
         <>
           <WifiOff size={14} />
           <span>Hors ligne — {pending > 0 ? `${pending} donnée(s) en attente de synchronisation` : 'les nouvelles saisies seront synchronisées au retour du réseau'}</span>
         </>
-      ) : justSynced ? (
+      ) : showSuccess ? (
         <>
           <CheckCircle size={14} />
           <span>Synchronisation terminée</span>

@@ -4,6 +4,19 @@ import { getOfflineAccount, getQueue, removeFromQueue } from './offlineQueue';
 let syncing = false;
 
 export async function syncOfflineQueue() {
+  if (navigator.locks) {
+    try {
+      return await navigator.locks.request('minetrack-offline-sync', { ifAvailable: true }, (lock) =>
+        lock ? replayOfflineQueue() : { synced: 0, failed: 0 }
+      );
+    } catch {
+      return { synced: 0, failed: 1 };
+    }
+  }
+  return replayOfflineQueue();
+}
+
+async function replayOfflineQueue() {
   const account = getOfflineAccount();
   if (!account || syncing || !navigator.onLine) return { synced: 0, failed: 0 };
   syncing = true;

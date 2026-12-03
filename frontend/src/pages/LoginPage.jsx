@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Eye, EyeOff, Loader2, WifiOff } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -170,7 +170,7 @@ export default function LoginPage() {
     window.addEventListener('minetrack:google-auth', finish);
     return () => window.removeEventListener('minetrack:google-auth', finish);
   }, [googleBridge]);
-  const { login, register } = useAuth();
+  const { user: sessionUser, login, register } = useAuth();
 
   const [mode, setMode] = useState('login'); // 'login' | 'signup'
   const [email, setEmail] = useState('');
@@ -253,6 +253,8 @@ export default function LoginPage() {
       setBusy(false);
     }
   };
+
+  if (sessionUser) return <Navigate to={HOME_BY_ROLE[sessionUser.role] || '/'} replace />;
 
   return (
     <div className="login">
