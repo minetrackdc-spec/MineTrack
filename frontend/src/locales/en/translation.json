@@ -1,5 +1,5 @@
 {
-  "appleAuth": { "button": "Sign in with Apple", "link": "Link my Apple Account", "linked": "Apple Account linked", "needsLink": "Sign in with your password, then link your Apple Account from the menu.", "failed": "Apple sign-in could not be completed." },
+  "appleAuth": { "button": "Sign in with Apple", "link": "Link my Apple Account", "linked": "Apple Account linked", "needsLink": "Sign in with your password, then link your Apple Account from the menu.", "failed": "The Apple request failed. Try again or sign in with your password.", "unavailable": "The Apple prompt could not open. Return to the MineTrack app and try again.", "timeout": "The Apple authorization timed out. Try again.", "nativeFailed": "Apple interrupted the authorization (code {{code}})." },
   "googleAuth": { "button": "Continue with Google", "account": "Use the email address of an approved MineTrack account.", "failed": "Google sign-in failed. Try again or use your MineTrack password." },
   "profilePhoto": { "choose": "Profile photo", "remove": "Remove", "saved": "Profile photo updated", "error": "Could not save your profile photo" },
   "theme": { "label": "Theme", "light": "Light", "dark": "Dark", "system": "System" },
