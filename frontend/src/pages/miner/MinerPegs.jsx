@@ -97,7 +97,7 @@ export default function MinerPegs() {
           {history.length === 0 ? (
             <p style={{ color: 'var(--color-stone)', fontSize: '0.85rem' }}>Aucune saisie pour le moment.</p>
           ) : history.map(record => (
-            <div key={record.id} style={{ display: 'flex', justifyContent: 'space-between', background: 'rgba(17,18,20,0.03)', padding: '1rem', borderRadius: 'var(--radius-md)', borderLeft: '3px solid var(--color-info)' }}>
+            <div key={record._id ?? record.id} style={{ display: 'flex', justifyContent: 'space-between', background: 'rgba(17,18,20,0.03)', padding: '1rem', borderRadius: 'var(--radius-md)', borderLeft: '3px solid var(--color-info)' }}>
               <div>
                 <strong style={{ color: 'var(--color-white)', display: 'block' }}>{record.peg_id}</strong>
                 <span style={{ color: 'var(--color-stone)', fontSize: '0.8rem' }}>Forage: {record.drilled_meters}m | Marinage: {record.mucked_tonnage}t</span>

@@ -2,15 +2,16 @@ import api from '../api';
 import { getOfflineAccount, getQueue, removeFromQueue } from './offlineQueue';
 
 let syncing = false;
+const PERMANENT_REJECTIONS = new Set([400, 403, 404, 413, 422]);
 
 export async function syncOfflineQueue() {
   if (navigator.locks) {
     try {
       return await navigator.locks.request('minetrack-offline-sync', { ifAvailable: true }, (lock) =>
-        lock ? replayOfflineQueue() : { synced: 0, failed: 0 }
+        lock ? replayOfflineQueue() : { synced: 0, failed: 0, rejected: 0 }
       );
     } catch {
-      return { synced: 0, failed: 1 };
+      return { synced: 0, failed: 1, rejected: 0 };
     }
   }
   return replayOfflineQueue();
@@ -18,10 +19,11 @@ export async function syncOfflineQueue() {
 
 async function replayOfflineQueue() {
   const account = getOfflineAccount();
-  if (!account || syncing || !navigator.onLine) return { synced: 0, failed: 0 };
+  if (!account || syncing || !navigator.onLine) return { synced: 0, failed: 0, rejected: 0 };
   syncing = true;
   let synced = 0;
   let failed = 0;
+  let rejected = 0;
   try {
     const queue = await getQueue(account);
     for (const item of queue) {
@@ -36,10 +38,16 @@ async function replayOfflineQueue() {
         });
         await removeFromQueue(item.id);
         synced++;
-      } catch {
-        // Erreur serveur (ex: 400/401) : on laisse en file, ce n'est pas un problème réseau.
-        // Une vraie coupure réseau fera échouer toute la boucle silencieusement (fetch rejette).
-        failed++;
+      } catch (error) {
+        // Refus définitif (données invalides, droits insuffisants, ressource absente) :
+        // la rejouer toutes les 30 s ne la ferait jamais passer, on la retire et on le signale.
+        // 401, 409, 429, 5xx et coupure réseau : la saisie reste en file pour un prochain essai.
+        if (PERMANENT_REJECTIONS.has(error.response?.status)) {
+          await removeFromQueue(item.id);
+          rejected++;
+        } else {
+          failed++;
+        }
       }
     }
   } catch {
@@ -47,10 +55,10 @@ async function replayOfflineQueue() {
   } finally {
     syncing = false;
   }
-  if (synced > 0) {
-    window.dispatchEvent(new CustomEvent('minetrack:offline-synced', { detail: { synced, failed } }));
+  if (synced > 0 || rejected > 0) {
+    window.dispatchEvent(new CustomEvent('minetrack:offline-synced', { detail: { synced, failed, rejected } }));
   }
-  return { synced, failed };
+  return { synced, failed, rejected };
 }
 
 export function initOfflineSync() {

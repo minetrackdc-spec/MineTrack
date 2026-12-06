@@ -74,7 +74,7 @@ export default function GeologistMap() {
                 <div style={{ padding: '0.75rem 1rem', color: 'var(--color-stone)', fontSize: '0.85rem' }}>Aucun résultat</div>
               ) : results.map(p => (
                 <div
-                  key={p.id}
+                  key={p._id ?? p.id}
                   onClick={() => { toast(`PEG ${p.peg_id} — zone ${p.zone || '—'}, statut ${p.status}`, 'info'); setShowResults(false); }}
                   style={{ padding: '0.6rem 1rem', cursor: 'pointer', borderBottom: '1px solid var(--color-rock-3)', display: 'flex', justifyContent: 'space-between' }}
                   onMouseEnter={e => e.currentTarget.style.background = 'rgba(17,18,20,0.05)'}

@@ -1037,6 +1037,11 @@ async def delete_user(user_id: str, current_user: dict = Depends(require_role("s
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
         if current_user.get("role") != "admin" and target[0] not in SUPERVISOR_CREATABLE:
             raise HTTPException(status_code=403, detail="Seul un administrateur peut supprimer ce rôle")
+        # SQLite n'applique pas ON DELETE CASCADE sans PRAGMA foreign_keys : on nettoie
+        # explicitement, sinon l'identifiant Apple reste lie a un compte supprime et
+        # ne peut plus etre associe a un autre compte.
+        for linked in ("apple_identities", "ios_push_devices", "google_native_grants"):
+            await db.execute(f"DELETE FROM {linked} WHERE user_id=?", (user_id,))
         await db.execute("DELETE FROM users WHERE id=?", (user_id,))
         await db.commit()
     return {"message": "User deleted"}
@@ -1219,8 +1224,11 @@ async def update_peg(item_id: str, body: PegUpdate, current_user: dict = Depends
 @app.delete("/api/pegs/{item_id}")
 async def delete_peg(item_id: str, current_user: dict = Depends(MANAGERS)):
     async with database.connect() as db:
-        await db.execute("DELETE FROM pegs WHERE id=?", (item_id,))
+        cur = await db.execute("DELETE FROM pegs WHERE id=?", (item_id,))
+        deleted = cur.rowcount
         await db.commit()
+    if not deleted:
+        raise HTTPException(status_code=404, detail="PEG introuvable")
     return {"message": "Deleted"}
 
 
@@ -1238,10 +1246,11 @@ def make_generic_routes(route_name: str, table: str, ModelClass, fields: list):
         "pto": MANAGERS,
     }.get(route_name, get_current_user)
     manage_access = write_access if route_name == "financial" else MANAGERS
-    list_columns = (
-        "id, equipment_id, issue_type, description, reported_date, reported_by, status, created_at, created_by"
-        if table == "equipment_pannes" else "*"
-    )
+    # Les photos (base64) ne partent pas dans les listes : elles se lisent via GET /{id}.
+    list_columns = {
+        "equipment_pannes": "id, equipment_id, issue_type, description, reported_date, reported_by, status, created_at, created_by",
+        "face_examinations": "id, " + ", ".join(f for f in fields if f != "photo") + ", created_at, created_by",
+    }.get(table, "*")
 
     @app.get(f"/api/{route_name}")
     async def list_items(current_user: dict = Depends(read_access)):
@@ -1277,8 +1286,11 @@ def make_generic_routes(route_name: str, table: str, ModelClass, fields: list):
     @app.delete(f"/api/{route_name}/{{item_id}}")
     async def delete_item(item_id: str, current_user: dict = Depends(manage_access)):
         async with database.connect() as db:
-            await db.execute(f"DELETE FROM {table} WHERE id=?", (item_id,))
+            cur = await db.execute(f"DELETE FROM {table} WHERE id=?", (item_id,))
+            deleted = cur.rowcount
             await db.commit()
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Enregistrement introuvable")
         return {"message": "Deleted"}
 
     @app.put(f"/api/{route_name}/{{item_id}}")

@@ -255,7 +255,7 @@ class FaceExaminationCreate(BaseModel):
     gas_readings: Optional[str] = None
     action_required: Optional[str] = None
     status: str = "cleared"
-    photo: Optional[str] = None
+    photo: Optional[BreakdownPhoto] = None  # compressee cote client (utils/photo.js)
 
 
 class GroundSupportCreate(BaseModel):

@@ -3,6 +3,9 @@ import { useState, useEffect } from 'react';
 import { Plus, Trash2, RefreshCw, Search, X } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
 
+// Les listes de l'API exposent l'identifiant sous « _id » (row_to_dict côté serveur).
+const itemId = (item) => item._id ?? item.id;
+
 /**
  * Generic module page for listing, creating, and deleting records.
  *
@@ -83,7 +86,7 @@ export default function ModulePage({
     try {
       await api.delete(id);
       toast(t('module.deleted'), 'success');
-      setItems((prev) => prev.filter((i) => i.id !== id));
+      setItems((prev) => prev.filter((i) => itemId(i) !== id));
     } catch {
       toast(t('module.delete_error'), 'error');
     }
@@ -162,7 +165,7 @@ export default function ModulePage({
               </thead>
               <tbody>
                 {filtered.map((item) => (
-                  <tr key={item.id}>
+                  <tr key={itemId(item)}>
                     {columns.map((col) => (
                       <td key={col.key}>
                         {col.render ? col.render(item[col.key], item) : (item[col.key] ?? '—')}
@@ -171,7 +174,7 @@ export default function ModulePage({
                     <td>
                       <button
                         className="btn btn-danger btn-sm btn-icon"
-                        onClick={() => handleDelete(item.id)}
+                        onClick={() => handleDelete(itemId(item))}
                         title={t('module.delete')}
                       >
                         <Trash2 size={14} />

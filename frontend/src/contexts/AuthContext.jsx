@@ -60,12 +60,18 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
-    const token = user && savedPushToken(user.sub);
-    if (token) {
-      await authAPI.removePushDevice(token);
-      storePushToken(user.sub, null);
-    }
-    await authAPI.logout();
+    // La session locale est fermée même si le réseau ou l'API échoue :
+    // sinon, sur le terrain sans connexion, le bouton « Déconnexion » ne fait rien.
+    try {
+      const token = user && savedPushToken(user.sub);
+      if (token) {
+        await authAPI.removePushDevice(token);
+        storePushToken(user.sub, null);
+      }
+    } catch { /* l'appareil sera purgé par APNs (410) ou au prochain enregistrement */ }
+    try {
+      await authAPI.logout();
+    } catch { /* cookie expiré ou réseau indisponible : la session locale est fermée quand même */ }
     sessionVersion.current++;
     setOfflineAccount(null);
     setUser(null);

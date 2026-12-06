@@ -3,6 +3,7 @@ import { Eye, ShieldCheck, AlertTriangle, Camera, X, Send } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { faceExaminationsAPI } from '../../api';
+import { preparePhoto } from '../../utils/photo';
 
 export default function GeologistFaceExam() {
   const { toast } = useToast();
@@ -21,12 +22,16 @@ export default function GeologistFaceExam() {
 
   useEffect(() => { loadExams(); }, []);
 
-  const handlePhoto = (e) => {
-    const file = e.target.files?.[0];
+  const handlePhoto = async (e) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (evt) => setPhoto(evt.target.result);
-    reader.readAsDataURL(file);
+    try {
+      setPhoto(await preparePhoto(file));
+    } catch {
+      toast('Impossible de lire cette photo.', 'error');
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -150,7 +155,7 @@ export default function GeologistFaceExam() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             {exams.map(ex => (
-              <div key={ex.id} style={{ padding: '0.85rem 1rem', background: ex.ground_condition === 'safe' ? 'rgba(16,185,129,0.06)' : 'rgba(239,68,68,0.06)', border: `1px solid ${ex.ground_condition === 'safe' ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`, borderRadius: 'var(--radius-md)' }}>
+              <div key={ex._id ?? ex.id} style={{ padding: '0.85rem 1rem', background: ex.ground_condition === 'safe' ? 'rgba(16,185,129,0.06)' : 'rgba(239,68,68,0.06)', border: `1px solid ${ex.ground_condition === 'safe' ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`, borderRadius: 'var(--radius-md)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <strong style={{ color: 'var(--color-white)' }}>{ex.peg_id} — {ex.date}</strong>
                   <span style={{ color: ex.ground_condition === 'safe' ? 'var(--color-emerald)' : 'var(--color-danger)', fontWeight: 700, fontSize: '0.85rem' }}>

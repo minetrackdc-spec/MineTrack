@@ -10,6 +10,7 @@ export default function OfflineBanner() {
   const [pending, setPending] = useState(0);
   const [justSynced, setJustSynced] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [rejected, setRejected] = useState(0);
 
   const refreshCount = useCallback(() => {
     getQueueCount().then(setPending).catch(() => {});
@@ -29,6 +30,7 @@ export default function OfflineBanner() {
     const handleSynced = ({ detail }) => {
       refreshCount();
       clearTimeout(successTimeout);
+      if (detail.rejected > 0) setRejected((count) => count + detail.rejected);
       setJustSynced(detail.failed === 0);
       if (detail.failed === 0) {
         successTimeout = setTimeout(() => setJustSynced(false), 4000);
@@ -62,6 +64,20 @@ export default function OfflineBanner() {
   };
 
   const showSuccess = justSynced && pending === 0;
+  if (rejected > 0 && isOnline && pending === 0) {
+    return (
+      <div role="alert" style={{
+        position: 'sticky', top: 0, zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        gap: '0.6rem', padding: '0.5rem 1rem', fontSize: '0.8rem', fontWeight: 600,
+        background: 'rgba(239,68,68,0.15)', borderBottom: '1px solid rgba(239,68,68,0.4)', color: '#f87171',
+      }}>
+        <span>{rejected} saisie(s) hors ligne refusée(s) par le serveur : à ressaisir.</span>
+        <button onClick={() => setRejected(0)} style={{ background: 'rgba(17,18,20,0.15)', border: 'none', borderRadius: '4px', padding: '0.15rem 0.6rem', color: 'inherit', cursor: 'pointer', fontWeight: 700, fontSize: '0.75rem' }}>
+          OK
+        </button>
+      </div>
+    );
+  }
   if (isOnline && pending === 0 && !justSynced) return null;
 
   return (
