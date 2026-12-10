@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Eye, EyeOff, Loader2, WifiOff } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -353,6 +353,9 @@ export default function LoginPage() {
             <p className="login__error" role="status"><WifiOff size={15} /> {t('login.offline_banner')}</p>
           )}
           {error && <p className="login__error" role="alert">{error}</p>}
+          <p style={{ marginTop: '1.25rem', textAlign: 'center', fontSize: '0.8rem' }}>
+            <Link to="/privacy" style={{ color: 'inherit', opacity: 0.75 }}>{t('privacy.link')}</Link>
+          </p>
         </div>
       </section>
     </div>

@@ -1,4 +1,6 @@
 {
+  "account": {"delete": "Delete my account", "deleting": "Deleting…", "delete_confirm": "Permanently delete your MineTrack account? Your access, profile photo and registered devices will be erased. This cannot be undone.", "deleted": "Account deleted", "delete_error": "Could not delete the account. Check your connection and try again."},
+  "privacy": {"link": "Privacy policy"},
   "offline": { "queued": "Saved on this device. Waiting to sync." },
   "appleAuth": { "button": "Sign in with Apple", "link": "Link my Apple Account", "linked": "Apple Account linked", "needsLink": "Sign in with your password, then link your Apple Account from the menu.", "failed": "The Apple request failed. Try again or sign in with your password.", "unavailable": "The Apple prompt could not open. Return to the MineTrack app and try again.", "timeout": "The Apple authorization timed out. Try again.", "nativeFailed": "Apple interrupted the authorization (code {{code}})." },
   "googleAuth": { "button": "Continue with Google", "account": "Use the email address of an approved MineTrack account.", "failed": "Google sign-in failed. Try again or use your MineTrack password." },

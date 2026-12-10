@@ -1,4 +1,6 @@
 {
+  "account": {"delete": "Futa akaunti yangu", "deleting": "Inafuta…", "delete_confirm": "Futa kabisa akaunti yako ya MineTrack? Ufikiaji wako, picha ya wasifu na vifaa vilivyosajiliwa vitafutwa. Kitendo hiki hakiwezi kutenduliwa.", "deleted": "Akaunti imefutwa", "delete_error": "Imeshindikana kufuta akaunti. Angalia muunganisho na ujaribu tena."},
+  "privacy": {"link": "Sera ya faragha"},
   "offline": { "queued": "Imehifadhiwa kwenye kifaa hiki. Inasubiri kusawazishwa." },
   "profilePhoto": { "choose": "Picha ya wasifu", "remove": "Ondoa", "saved": "Picha ya wasifu imesasishwa", "error": "Imeshindikana kuhifadhi picha ya wasifu" },
   "theme": { "label": "Mwonekano", "light": "Angavu", "dark": "Giza", "system": "Mfumo" },

@@ -9,6 +9,7 @@ import ThemeSwitcher from './ThemeSwitcher';
 import ProfilePhotoEditor, { ProfileAvatar } from './ProfilePhoto';
 import IOSPushSetting from './IOSPushSetting';
 import AppleAccountButton from './AppleAccountButton';
+import DeleteAccountButton from './DeleteAccountButton';
 import RouteContent from './RouteContent';
 import MineTrackAssistant from './MineTrackAssistant';
 
@@ -73,6 +74,10 @@ export default function AppShell({ roleLabel, links, dock = [], fab, flushPaths 
         <LogOut size={19} />
         {t('user.logout')}
       </button>
+      {user && <DeleteAccountButton />}
+      <Link to="/privacy" className="mt-side__link" style={{ fontSize: '0.78rem', color: 'var(--color-stone)' }}>
+        {t('privacy.link')}
+      </Link>
     </div>
   );
 

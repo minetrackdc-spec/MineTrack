@@ -16,6 +16,7 @@ import GeologistLayout from './components/geologist/GeologistLayout';
 // évite de faire télécharger/parser tout l'admin+miner+supervisor+geologist
 // à un opérateur qui ne visite que 6 écrans miner.
 import LoginPage from './pages/LoginPage'; // route d'entrée: reste eager
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 
 const DashboardPage    = lazy(() => import('./pages/DashboardPage'));
 const AdminOperations   = lazy(() => import('./pages/admin/AdminOperations'));
@@ -70,6 +71,7 @@ export default function App() {
             <RouteContent>
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="/" element={<ProtectedRoute />} />
 
                 <Route path="/admin" element={

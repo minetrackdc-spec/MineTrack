@@ -1,4 +1,6 @@
 {
+  "account": {"delete": "Supprimer mon compte", "deleting": "Suppression…", "delete_confirm": "Supprimer définitivement votre compte MineTrack ? Votre accès, votre photo de profil et vos appareils enregistrés seront effacés. Cette action est irréversible.", "deleted": "Compte supprimé", "delete_error": "Impossible de supprimer le compte. Vérifiez la connexion et réessayez."},
+  "privacy": {"link": "Politique de confidentialité"},
   "offline": { "queued": "Conservé sur cet appareil. Synchronisation en attente." },
   "appleAuth": { "button": "Se connecter avec Apple", "link": "Associer mon compte Apple", "linked": "Compte Apple associé", "needsLink": "Connecte-toi avec ton mot de passe, puis associe ton compte Apple depuis le menu.", "failed": "La demande Apple a échoué. Réessaie ou connecte-toi avec ton mot de passe.", "unavailable": "La fenêtre Apple n’a pas pu s’ouvrir. Reviens dans l’application MineTrack et réessaie.", "timeout": "L’autorisation Apple a expiré. Réessaie.", "nativeFailed": "Apple a interrompu l’autorisation (code {{code}})." },
   "googleAuth": { "button": "Continuer avec Google", "account": "Utilise l’adresse d’un compte MineTrack déjà approuvé.", "failed": "Connexion Google impossible. Réessaie ou utilise ton mot de passe MineTrack." },

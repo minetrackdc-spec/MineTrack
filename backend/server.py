@@ -700,6 +700,29 @@ async def logout(request: Request, response: Response):
     return {"message": "Logged out"}
 
 
+@app.delete("/api/auth/me")
+async def delete_own_account(request: Request, response: Response, current_user: dict = Depends(get_current_user)):
+    """Suppression du compte par son titulaire (exigence App Store 5.1.1(v)).
+    Les saisies de terrain restent dans les registres de la mine : elles appartiennent
+    a l'exploitation, pas au compte, et ne sont plus liees a un compte existant."""
+    user_id = current_user["sub"]
+    async with database.connect() as db:
+        if current_user.get("role") == "admin":
+            async with db.execute(
+                "SELECT COUNT(*) FROM users WHERE role='admin' AND COALESCE(status,'active')='active' AND id<>?",
+                (user_id,),
+            ) as cur:
+                other_admins = (await cur.fetchone())[0]
+            if not other_admins:
+                raise HTTPException(status_code=409, detail="Dernier administrateur : désignez un autre administrateur avant de supprimer ce compte")
+        for linked in ("apple_identities", "ios_push_devices", "google_native_grants"):
+            await db.execute(f"DELETE FROM {linked} WHERE user_id=?", (user_id,))
+        await db.execute("DELETE FROM users WHERE id=?", (user_id,))
+        await db.commit()
+    response.delete_cookie("access_token", httponly=True, samesite="lax", secure=_is_https(request))
+    return {"message": "Compte supprimé"}
+
+
 @app.get("/api/auth/me")
 async def get_me(current_user: dict = Depends(get_current_user)):
     async with database.connect() as db:
