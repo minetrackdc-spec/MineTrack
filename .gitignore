@@ -48,3 +48,10 @@ backend/*.bak
 *.key
 *.mobileprovision
 AuthKey_*
+
+# Windows (WPF)
+windows/bin/
+windows/obj/
+windows/publish/
+windows/dist/
+windows/capture-*.png
