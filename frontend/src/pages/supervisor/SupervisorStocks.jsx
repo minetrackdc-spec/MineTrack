@@ -45,27 +45,16 @@ export default function SupervisorStocks() {
   const exportExcel = async () => {
     setExporting(true);
     try {
-      const ExcelJS = (await import('exceljs')).default;
-      const wb = new ExcelJS.Workbook();
-      const ws = wb.addWorksheet('Stocks');
-      ws.columns = [
-        { header: 'Date', key: 'date', width: 12 }, { header: 'Shift', key: 'shift', width: 8 },
-        { header: 'Site', key: 'site', width: 18 }, { header: 'Catégorie', key: 'cat', width: 12 },
-        { header: 'Matériel', key: 'material', width: 18 }, { header: 'Consommation', key: 'cons', width: 14 },
-        { header: 'Stock final', key: 'stock', width: 12 }, { header: 'Notes', key: 'notes', width: 30 },
-      ];
-      filtered.forEach((e) => ws.addRow({
-        date: e.report_date, shift: e.shift === 'night' ? 'Nuit' : 'Jour', site: siteName(e.site_id),
-        cat: CATEGORY[e.category] || e.category, material: e.material, cons: e.consumption, stock: e.final_stock, notes: e.notes,
-      }));
-      ws.getRow(1).font = { bold: true };
-      const buf = await wb.xlsx.writeBuffer();
-      const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `stocks_minetrack_${new Date().toISOString().slice(0, 10)}.xlsx`;
-      a.click();
-      URL.revokeObjectURL(url);
+      const { downloadXlsx } = await import('../../utils/xlsx');
+      downloadXlsx(`stocks_minetrack_${new Date().toISOString().slice(0, 10)}.xlsx`, 'Stocks', [
+        { header: 'Date', width: 12 }, { header: 'Shift', width: 8 },
+        { header: 'Site', width: 18 }, { header: 'Catégorie', width: 12 },
+        { header: 'Matériel', width: 18 }, { header: 'Consommation', width: 14 },
+        { header: 'Stock final', width: 12 }, { header: 'Notes', width: 30 },
+      ], filtered.map((e) => [
+        e.report_date, e.shift === 'night' ? 'Nuit' : 'Jour', siteName(e.site_id),
+        CATEGORY[e.category] || e.category, e.material, e.consumption, e.final_stock, e.notes,
+      ]));
     } catch {
       toast("Échec de l'export Excel", 'error');
     } finally {

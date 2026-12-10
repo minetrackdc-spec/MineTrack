@@ -30,28 +30,14 @@ export default function GeologistSamples() {
 
   const exportSamples = async () => {
     try {
-      const ExcelJS = (await import('exceljs')).default;
-      const wb = new ExcelJS.Workbook();
-      const ws = wb.addWorksheet('Echantillons');
-      ws.columns = [
-        { header: 'N° Lot', key: 'id', width: 18 },
-        { header: 'PEG', key: 'peg', width: 16 },
-        { header: 'Teneur', key: 'grade', width: 12 },
-        { header: 'Statut', key: 'status', width: 14 },
-        { header: 'Date', key: 'date', width: 14 },
-      ];
-      ws.getRow(1).font = { bold: true };
-      visibleSamples.forEach(s => ws.addRow(s));
-      const buffer = await wb.xlsx.writeBuffer();
-      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `echantillons_minetrack_${new Date().toISOString().slice(0,10)}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      const { downloadXlsx } = await import('../../utils/xlsx');
+      downloadXlsx(`echantillons_minetrack_${new Date().toISOString().slice(0,10)}.xlsx`, 'Echantillons', [
+        { header: 'N° Lot', width: 18 },
+        { header: 'PEG', width: 16 },
+        { header: 'Teneur', width: 12 },
+        { header: 'Statut', width: 14 },
+        { header: 'Date', width: 14 },
+      ], visibleSamples.map(s => [s.id, s.peg, s.grade, s.status, s.date]));
       toast('Export Excel généré avec succès', 'success');
     } catch {
       toast("Erreur lors de l'export", 'error');
