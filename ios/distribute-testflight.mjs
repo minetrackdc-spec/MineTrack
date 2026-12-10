@@ -82,7 +82,18 @@ export async function distribute(env, fetchRequest = fetch, wait = delay) {
   const relationship = `/v1/betaGroups/${group.id}/relationships/builds`;
   const assigned = async () => (await collection(`/v1/betaGroups/${group.id}/builds?limit=200`)).some(item => item.id === build.id);
   if (!(await assigned())) {
-    await request(relationship, { method: 'POST', body: JSON.stringify({ data: [{ type: 'builds', id: build.id }] }) }, true);
+    // Juste apres le passage a VALID, Apple repond parfois 404 a l'ajout au groupe
+    // (le build n'est pas encore visible pour TestFlight) : on patiente et on reessaie.
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await request(relationship, { method: 'POST', body: JSON.stringify({ data: [{ type: 'builds', id: build.id }] }) }, true);
+        break;
+      } catch (error) {
+        if (!/HTTP 404/.test(error.message) || attempt >= 20) throw error;
+        if (attempt === 0) console.log(`Build ${version} not yet available to TestFlight groups; retrying.`);
+        await wait(30_000);
+      }
+    }
     for (let attempt = 0; attempt < 5; attempt += 1) {
       if (await assigned()) break;
       if (attempt === 4) throw new Error(`Could not verify assignment for build ${version}`);
