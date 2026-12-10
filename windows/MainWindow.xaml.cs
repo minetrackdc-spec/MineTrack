@@ -18,6 +18,10 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // Taille de depart adaptee a l'ecran (unites WPF = pixels CSS de la page, meme a 125-150 %).
+        var area = SystemParameters.WorkArea;
+        Width = Math.Max(MinWidth, Math.Min(1280, area.Width * 0.92));
+        Height = Math.Max(MinHeight, Math.Min(820, area.Height * 0.92));
         Loaded += async (_, _) => await StartAsync();
     }
 
@@ -62,6 +66,8 @@ public partial class MainWindow : Window
         core.Settings.IsStatusBarEnabled = false;
         core.Settings.IsGeneralAutofillEnabled = false;
         core.Settings.IsPasswordAutosaveEnabled = false;
+        // Signature lue par la page web : barre laterale a gauche au lieu de la barre du bas.
+        core.Settings.UserAgent = $"{core.Settings.UserAgent} MineTrackWindows/2.0";
 
         core.NavigationStarting += (_, e) =>
         {
