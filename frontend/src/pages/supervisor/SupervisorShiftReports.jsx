@@ -4,6 +4,7 @@ import api from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { payloadRows } from '../../utils/reportPdf';
+import { isOfflineQueued, offlineQueuedText } from '../../utils/offlineFeedback';
 
 const CSS = `
 .ssr{--ore:#EE9B5F;--ore-hot:#F6C29A;--panel:#FFFFFF;--line:#ECEDF0;--txt:#2A2C31;--muted:#8B8E95;
@@ -295,11 +296,11 @@ export default function SupervisorShiftReports() {
     if (!requireSite()) return;
     setSubmitting(true);
     try {
-      await api.post('/shift-reports', {
+      const res = await api.post('/shift-reports', {
         site_id: siteId, report_date: day, shift, report_type: item.reportType,
         payload: values[item.reportType] || {},
       });
-      toast('Rapport soumis avec succès', 'success');
+      isOfflineQueued(res) ? toast(offlineQueuedText(), 'info') : toast('Rapport soumis avec succès', 'success');
       setOpen(null);
       await refetchReports();
     } catch (err) {
@@ -315,13 +316,13 @@ export default function SupervisorShiftReports() {
     const agent = agents.find((a) => a.id === ptoForm.agent_id);
     setSubmitting(true);
     try {
-      await api.post('/pto', {
+      const res = await api.post('/pto', {
         employee_id: agent?.id_number || ptoForm.agent_id,
         employee_name: agent?.full_name || '',
         date: day, leave_type: ptoForm.leave_type, days: Number(ptoForm.days) || 1,
         status: ptoForm.status, notes: ptoForm.notes || null,
       });
-      toast('PTO enregistré', 'success');
+      isOfflineQueued(res) ? toast(offlineQueuedText(), 'info') : toast('PTO enregistré', 'success');
       setPtoForm({ agent_id: '', leave_type: 'conge', days: 1, status: 'pending', notes: '' });
       fetchRecent('/pto');
     } catch (err) {
@@ -336,8 +337,8 @@ export default function SupervisorShiftReports() {
     if (!requireSite()) return;
     setSubmitting(true);
     try {
-      await api.post('/face-examinations', { ...faceForm, date: day, examiner: user?.name });
-      toast('Face examination enregistrée', 'success');
+      const res = await api.post('/face-examinations', { ...faceForm, date: day, examiner: user?.name });
+      isOfflineQueued(res) ? toast(offlineQueuedText(), 'info') : toast('Face examination enregistrée', 'success');
       setFaceForm({ peg_id: '', ground_condition: 'safe', hazards_observed: '', ventilation_ok: true, gas_readings: '', action_required: '', status: 'cleared' });
       fetchRecent('/face-examinations');
     } catch (err) {
@@ -352,14 +353,14 @@ export default function SupervisorShiftReports() {
     if (!requireSite()) return;
     setSubmitting(true);
     try {
-      await api.post('/ground-support', {
+      const res = await api.post('/ground-support', {
         ...groundForm,
         quantity: groundForm.quantity === '' ? 0 : Number(groundForm.quantity),
         shotcrete_m3: groundForm.shotcrete_m3 === '' ? null : Number(groundForm.shotcrete_m3),
         concrete_m3: groundForm.concrete_m3 === '' ? null : Number(groundForm.concrete_m3),
         date_installed: day,
       });
-      toast('Shotcrete/Concrete enregistré', 'success');
+      isOfflineQueued(res) ? toast(offlineQueuedText(), 'info') : toast('Shotcrete/Concrete enregistré', 'success');
       setGroundForm({ peg_id: '', support_type: 'shotcrete', quantity: '', shotcrete_m3: '', concrete_m3: '', state: 'good', notes: '' });
       fetchRecent('/ground-support');
     } catch (err) {
@@ -374,16 +375,17 @@ export default function SupervisorShiftReports() {
     if (!requireSite()) return;
     setSubmitting(true);
     try {
-      const { data } = await api.post('/layouts', {
+      const res = await api.post('/layouts', {
         plan_id: layoutForm.plan_id,
         meters: Number(layoutForm.meters),
         azimuth: layoutForm.azimuth === '' ? null : Number(layoutForm.azimuth),
         layout_date: day,
         note: layoutForm.note || null,
       });
-      toast('Avancement enregistré', 'success');
+      isOfflineQueued(res) ? toast(offlineQueuedText(), 'info') : toast('Avancement enregistré', 'success');
       setLayoutForm({ plan_id: '', meters: '', azimuth: '', note: '' });
-      if (data.over_plan) toast(`Cumul ${data.done_meters} m au-dessus du plan (${data.planned_meters} m).`, 'error');
+      const { data } = res;
+      if (!isOfflineQueued(res) && data.over_plan) toast(`Cumul ${data.done_meters} m au-dessus du plan (${data.planned_meters} m).`, 'error');
     } catch (err) {
       toast(err?.response?.data?.detail || 'Erreur lors de la soumission', 'error');
     } finally {

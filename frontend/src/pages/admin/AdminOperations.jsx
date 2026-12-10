@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { MapPin, CalendarRange, Ruler, Truck, Users, Plus, Check, AlertTriangle } from 'lucide-react';
 import api from '../../api';
 import PageHero from '../../components/PageHero';
+import { isOfflineQueued, offlineQueuedText } from '../../utils/offlineFeedback';
 
 // Styles propres a la page ; cartes, champs et boutons viennent de index.css (.mt-*).
 const CSS = `
@@ -87,8 +88,11 @@ export default function AdminOperations() {
     setBusy(true);
     setMsg(null);
     try {
-      await fn();
-      setMsg({ type: 'ok', text: okText });
+      // fn renvoie la réponse de l'écriture ; `warning` remplace le message de succès.
+      const res = await fn();
+      if (isOfflineQueued(res)) setMsg({ type: 'ok', text: offlineQueuedText() });
+      else if (res?.warning) setMsg({ type: 'err', text: res.warning });
+      else setMsg({ type: 'ok', text: okText });
     } catch (err) {
       setMsg({ type: 'err', text: err?.response?.data?.detail || "Échec de l'enregistrement." });
     } finally {
@@ -99,25 +103,27 @@ export default function AdminOperations() {
   const submitSite = (e) => {
     e.preventDefault();
     send(async () => {
-      await api.post('/sites', site);
+      const res = await api.post('/sites', site);
       setSite({ name: '', code: '', location: '' });
-      await fetchSites();
+      if (!isOfflineQueued(res)) await fetchSites();
+      return res;
     }, 'Site enregistré');
   };
 
   const submitPlan = (e) => {
     e.preventDefault();
     send(async () => {
-      await api.post('/monthly-plans', { ...plan, planned_meters: Number(plan.planned_meters) });
+      const res = await api.post('/monthly-plans', { ...plan, planned_meters: Number(plan.planned_meters) });
       setPlan((p) => ({ ...p, level: '', face: '', planned_meters: '' }));
-      await fetchPlans(plan.site_id, plan.period);
+      if (!isOfflineQueued(res)) await fetchPlans(plan.site_id, plan.period);
+      return res;
     }, 'Plan mensuel enregistré');
   };
 
   const submitLayout = (e) => {
     e.preventDefault();
     send(async () => {
-      const { data } = await api.post('/layouts', {
+      const res = await api.post('/layouts', {
         plan_id: layout.plan_id,
         meters: Number(layout.meters),
         azimuth: layout.azimuth === '' ? null : Number(layout.azimuth),
@@ -125,32 +131,36 @@ export default function AdminOperations() {
         note: layout.note || null,
       });
       setLayout((l) => ({ ...l, meters: '', azimuth: '', note: '' }));
+      if (isOfflineQueued(res)) return res;
       await fetchPlans(layout.site_id, currentPeriod());
-      if (data.over_plan) {
-        setMsg({ type: 'err', text: `Cumul ${data.done_meters} m au-dessus du plan (${data.planned_meters} m).` });
-      }
+      const { data } = res;
+      return data.over_plan
+        ? { ...res, warning: `Cumul ${data.done_meters} m au-dessus du plan (${data.planned_meters} m).` }
+        : res;
     }, 'Layout enregistré');
   };
 
   const submitMachine = (e) => {
     e.preventDefault();
     send(async () => {
-      await api.post('/machines', {
+      const res = await api.post('/machines', {
         ...machine,
         site_id: machine.site_id || null,
         unit_number: machine.unit_number === '' ? null : Number(machine.unit_number),
       });
       setMachine({ site_id: '', machine_number: '', machine_type: 'jumbo', unit_number: '', brand: '' });
-      await fetchMachines();
+      if (!isOfflineQueued(res)) await fetchMachines();
+      return res;
     }, 'Machine enregistrée');
   };
 
   const submitAgent = (e) => {
     e.preventDefault();
     send(async () => {
-      await api.post('/agents', { ...agent, site_id: agent.site_id || null, job_title: agent.job_title || null });
+      const res = await api.post('/agents', { ...agent, site_id: agent.site_id || null, job_title: agent.job_title || null });
       setAgent({ id_number: '', full_name: '', job_title: '', site_id: '' });
-      await fetchAgents();
+      if (!isOfflineQueued(res)) await fetchAgents();
+      return res;
     }, 'Agent enregistré');
   };
 

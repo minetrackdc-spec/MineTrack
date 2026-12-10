@@ -9,6 +9,7 @@ import { useToast } from '../../contexts/ToastContext';
 import AppShell from '../../components/AppShell';
 import PageHero from '../../components/PageHero';
 import BreakdownPhotos from '../../components/BreakdownPhotos';
+import { isOfflineQueued, offlineQueuedText } from '../../utils/offlineFeedback';
 
 
 // Styles propres a la page ; champs, cartes et boutons viennent de index.css (.mt-*).
@@ -85,8 +86,9 @@ export default function SupportDashboard() {
     setBusy(true);
     setMsg(null);
     try {
-      await fn2();
-      toast(okText, 'success');
+      const res = await fn2();
+      if (isOfflineQueued(res)) toast(offlineQueuedText(), 'info');
+      else toast(okText, 'success');
       setOpenItem(null);
       after?.();
     } catch (err) {

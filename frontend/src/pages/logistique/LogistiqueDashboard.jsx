@@ -7,6 +7,7 @@ import { useToast } from '../../contexts/ToastContext';
 import AppShell from '../../components/AppShell';
 import PageHero from '../../components/PageHero';
 import { scrollToId } from '../../utils/scroll';
+import { isOfflineQueued, offlineQueuedText } from '../../utils/offlineFeedback';
 
 const CATEGORIES = [
   { key: 'magasinier', icon: Package, labelKey: 'lgs.storekeeper', materials: ['Ciment', 'Diesel', 'Split set', 'Shank'] },
@@ -60,7 +61,7 @@ export default function LogistiqueDashboard() {
     setBusy(true);
     setMsg(null);
     try {
-      await api.post('/stock-entries', {
+      const res = await api.post('/stock-entries', {
         site_id: siteId,
         report_date: day,
         shift,
@@ -70,9 +71,13 @@ export default function LogistiqueDashboard() {
         final_stock: form.final_stock === '' ? null : Number(form.final_stock),
         notes: form.notes || null,
       });
-      toast(t('lgs.saved'), 'success');
       setForm({ material: cat.materials[0], consumption: '', final_stock: '', notes: '' });
-      fetchEntries();
+      if (isOfflineQueued(res)) {
+        toast(offlineQueuedText(), 'info');
+      } else {
+        toast(t('lgs.saved'), 'success');
+        fetchEntries();
+      }
     } catch (err) {
       setMsg({ type: 'err', text: err?.response?.data?.detail || t('lgs.err_save') });
     } finally {

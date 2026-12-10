@@ -3,6 +3,7 @@ import { ShieldCheck, CheckCircle, XCircle, Wind, Clock } from 'lucide-react';
 import api, { hseChecklistsAPI } from '../../api';
 import { useToast } from '../../contexts/ToastContext';
 import PageHero from '../../components/PageHero';
+import { isOfflineQueued, offlineQueuedText } from '../../utils/offlineFeedback';
 
 const asList = (data) => (Array.isArray(data) ? data : data?.items || []);
 const fr = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
@@ -34,8 +35,9 @@ export default function SupervisorHSEValidation() {
   const review = async (d, decision) => {
     const id = d._id || d.id;
     try {
-      await api.post(`/hse-checklists/${id}/review`, { decision });
-      toast(decision === 'approved' ? 'Déclaration validée' : 'Déclaration rejetée', 'success');
+      const res = await api.post(`/hse-checklists/${id}/review`, { decision });
+      if (isOfflineQueued(res)) toast(offlineQueuedText(), 'info');
+      else toast(decision === 'approved' ? 'Déclaration validée' : 'Déclaration rejetée', 'success');
       setItems((prev) => prev.map((x) => ((x._id || x.id) === id ? { ...x, status: decision } : x)));
     } catch (err) {
       toast(err?.response?.data?.detail || 'Action impossible', 'error');

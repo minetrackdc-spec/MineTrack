@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useState, useEffect } from 'react';
 import { Plus, Trash2, RefreshCw, Search, X } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
+import { isOfflineQueued, offlineQueuedText } from '../utils/offlineFeedback';
 
 // Les listes de l'API exposent l'identifiant sous « _id » (row_to_dict côté serveur).
 const itemId = (item) => item._id ?? item.id;
@@ -67,8 +68,9 @@ export default function ModulePage({
     e.preventDefault();
     setSubmitting(true);
     try {
-      await api.create(form);
-      toast(t('module.created'), 'success');
+      const res = await api.create(form);
+      if (isOfflineQueued(res)) toast(offlineQueuedText(), 'info');
+      else toast(t('module.created'), 'success');
       setShowModal(false);
       setForm(defaultForm);
       fetchItems();
@@ -84,8 +86,9 @@ export default function ModulePage({
   const handleDelete = async (id) => {
     if (!window.confirm(t('module.confirm_delete'))) return;
     try {
-      await api.delete(id);
-      toast(t('module.deleted'), 'success');
+      const res = await api.delete(id);
+      if (isOfflineQueued(res)) toast(offlineQueuedText(), 'info');
+      else toast(t('module.deleted'), 'success');
       setItems((prev) => prev.filter((i) => itemId(i) !== id));
     } catch {
       toast(t('module.delete_error'), 'error');

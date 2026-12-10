@@ -1,4 +1,5 @@
 {
+  "offline": { "queued": "Conservé sur cet appareil. Synchronisation en attente." },
   "appleAuth": { "button": "Se connecter avec Apple", "link": "Associer mon compte Apple", "linked": "Compte Apple associé", "needsLink": "Connecte-toi avec ton mot de passe, puis associe ton compte Apple depuis le menu.", "failed": "La demande Apple a échoué. Réessaie ou connecte-toi avec ton mot de passe.", "unavailable": "La fenêtre Apple n’a pas pu s’ouvrir. Reviens dans l’application MineTrack et réessaie.", "timeout": "L’autorisation Apple a expiré. Réessaie.", "nativeFailed": "Apple a interrompu l’autorisation (code {{code}})." },
   "googleAuth": { "button": "Continuer avec Google", "account": "Utilise l’adresse d’un compte MineTrack déjà approuvé.", "failed": "Connexion Google impossible. Réessaie ou utilise ton mot de passe MineTrack." },
   "profilePhoto": { "choose": "Photo de profil", "remove": "Retirer", "saved": "Photo de profil mise à jour", "error": "Impossible d’enregistrer la photo de profil" },
