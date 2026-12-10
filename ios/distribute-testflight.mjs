@@ -25,12 +25,22 @@ export async function distribute(env, fetchRequest = fetch, wait = delay) {
     const url = new URL(path, API);
     if (url.origin !== API) throw new Error('Unexpected App Store Connect URL');
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      const response = await fetchRequest(url, {
-        ...options,
-        headers: { Authorization: `Bearer ${token(env)}`, 'Content-Type': 'application/json' },
-        redirect: 'error',
-        signal: AbortSignal.timeout(20_000),
-      });
+      let response;
+      try {
+        response = await fetchRequest(url, {
+          ...options,
+          headers: { Authorization: `Bearer ${token(env)}`, 'Content-Type': 'application/json' },
+          redirect: 'error',
+          signal: AbortSignal.timeout(20_000),
+        });
+      } catch (error) {
+        // Coupure reseau ou delai depasse vers Apple : passager, on reessaie.
+        if (attempt < 3) {
+          await wait(3_000 * (attempt + 1));
+          continue;
+        }
+        throw error;
+      }
       if (response.ok) return response.status === 204 ? null : response.json();
       if (allowConflict && response.status === 409) return null;
       if ((response.status === 429 || response.status >= 500) && attempt < 3) {
