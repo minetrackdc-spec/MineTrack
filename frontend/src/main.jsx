@@ -8,6 +8,13 @@ import { initTheme } from './utils/theme'
 
 initTheme()
 
+// App Windows native (WebView2) : elle s'annonce dans l'agent utilisateur. Le bureau
+// garde alors la barre laterale meme quand la mise a l'echelle de Windows (125-150 %)
+// rend la fenetre plus etroite que le seuil mobile.
+if (/\bMineTrackWindows\//.test(navigator.userAgent)) {
+  document.documentElement.dataset.platform = 'windows'
+}
+
 // Google Analytics : ne fait rien si VITE_GA_MEASUREMENT_ID n'est pas defini.
 initAnalytics()
 
