@@ -6,7 +6,7 @@ on:
     tags: ['windows-*']
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -39,3 +39,15 @@ jobs:
             windows/dist/MineTrack-Setup-*.exe
             windows/publish/MineTrack.exe
           if-no-files-found: error
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/windows-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $setup = Get-ChildItem dist/MineTrack-Setup-*.exe | Select-Object -First 1
+          Copy-Item $setup.FullName dist/MineTrack-Setup.exe
+          $version = $setup.BaseName -replace '^MineTrack-Setup-', ''
+          $notes = "Installeur Windows de MineTrack $version (build $env:TAG).`n`nTelechargez MineTrack-Setup.exe puis lancez-le : aucune installation de .NET ni droit administrateur requis. Windows SmartScreen peut afficher un avertissement car l'installeur n'est pas encore signe : cliquez sur Informations complementaires puis Executer quand meme."
+          gh release create $env:TAG dist/MineTrack-Setup.exe --repo $env:GITHUB_REPOSITORY --title "MineTrack Windows $version ($env:TAG)" --notes $notes --latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
