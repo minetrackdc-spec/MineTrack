@@ -1626,6 +1626,18 @@ a.mt-card:hover, button.mt-card:hover { box-shadow: var(--shadow-md); transform:
   .mt-sheet { max-height: 82svh; overscroll-behavior-y: contain; }
 }
 
+/* App Windows : toujours la barre laterale a gauche, jamais la barre du bas.
+   La fenetre native impose une largeur minimale de 760 px. */
+@media (max-width: 1023.98px) {
+  :root[data-platform="windows"] .mt-side { display: flex; width: 224px; }
+  :root[data-platform="windows"] .mt-main { width: auto; flex: 1; min-width: 0; padding: 1rem 1rem 2rem; }
+  :root[data-platform="windows"] .mt-main--flush { padding: 0 0 2rem; }
+  :root[data-platform="windows"] .mt-only-mobile { display: none !important; }
+  :root[data-platform="windows"] .mt-dock { left: auto; right: 1rem; transform: none; }
+  :root[data-platform="windows"] .mt-dock__pill { height: auto; padding: 0; border: 0; background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  :root[data-platform="windows"] .mt-dock__item:not(.mt-assistant-launch) { display: none; }
+}
+
 @media (max-width: 640px) {
   .mt-stack-on-phone { grid-template-columns: minmax(0, 1fr) !important; }
   .mt-stack-on-phone > * { min-width: 0; overflow-wrap: anywhere; }
