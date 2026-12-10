@@ -703,8 +703,8 @@ async def logout(request: Request, response: Response):
 @app.delete("/api/auth/me")
 async def delete_own_account(request: Request, response: Response, current_user: dict = Depends(get_current_user)):
     """Suppression du compte par son titulaire (exigence App Store 5.1.1(v)).
-    Les saisies de terrain restent dans les registres de la mine : elles appartiennent
-    a l'exploitation, pas au compte, et ne sont plus liees a un compte existant."""
+    Les saisies de terrain restent dans les registres de la mine (avec l'e-mail ou le nom
+    de l'auteur tels qu'enregistres) : elles appartiennent a l'exploitation, pas au compte."""
     user_id = current_user["sub"]
     async with database.connect() as db:
         if current_user.get("role") == "admin":

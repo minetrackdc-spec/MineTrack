@@ -56,7 +56,8 @@ export default function PrivacyPage() {
         « Supprimer mon compte ». La suppression efface immédiatement votre compte, votre photo de profil,
         vos liaisons Apple et Google, vos appareils de notification et les saisies hors ligne en attente sur
         l'appareil. Les rapports de terrain déjà transmis font partie des registres d'exploitation du site :
-        ils sont conservés par l'exploitation et ne sont plus rattachés à un compte.
+        ils sont conservés par l'exploitation avec le nom ou l'adresse e-mail de leur auteur tels qu'ils ont
+        été enregistrés. Pour en demander l'anonymisation, écrivez à l'adresse ci-dessous.
       </p>
 
       <h2 style={S.h2}>Sécurité</h2>
@@ -86,8 +87,8 @@ export default function PrivacyPage() {
         <p>
           You can delete your account at any time in the app (menu, then “Delete my account”). This immediately
           erases your account, profile photo, Apple and Google links, notification devices and pending offline
-          entries on the device. Field reports already submitted remain in the site's operating records without
-          a link to an account. Contact: <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
+          entries on the device. Field reports already submitted remain in the site's operating records with the
+          author's name or email as recorded; to request anonymisation, contact us. Contact: <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
         </p>
       </div>
     </main>
