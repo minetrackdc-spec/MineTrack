@@ -63,6 +63,46 @@
   --transition-slow: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+:root[data-theme="light-blue"] {
+  --color-rock: #EEF6FF;
+  --color-rock-2: #F9FCFF;
+  --color-rock-3: #DCEBFA;
+  --color-rock-4: #BED4EB;
+  --color-stone: #52677E;
+  --color-ash: #415972;
+  --color-chalk: #233952;
+  --color-white: #172B43;
+  --color-surface-soft: #E7F1FC;
+  --color-ore: #8BBFF2;
+  --color-ore-light: #C9E2FB;
+  --color-ore-soft: #DEEEFE;
+  --color-ore-dark: #21538A;
+  --color-link: var(--color-ore-dark);
+  --color-ore-glow: rgb(74 141 209 / 18%);
+  --color-on-ore: #183E66;
+  --shadow-ore: 0 8px 24px rgb(74 141 209 / 24%);
+}
+
+:root[data-theme="green-beige"] {
+  --color-rock: #F5EFE4;
+  --color-rock-2: #FFFDF7;
+  --color-rock-3: #EAE2D5;
+  --color-rock-4: #CFC6B8;
+  --color-stone: #58685D;
+  --color-ash: #485B50;
+  --color-chalk: #283F35;
+  --color-white: #18372E;
+  --color-surface-soft: #F1EADF;
+  --color-ore: #8EC7A5;
+  --color-ore-light: #C2DFC8;
+  --color-ore-soft: #E0F0DF;
+  --color-ore-dark: #21624C;
+  --color-link: var(--color-ore-dark);
+  --color-ore-glow: rgb(40 125 88 / 17%);
+  --color-on-ore: #193F32;
+  --shadow-ore: 0 8px 24px rgb(40 125 88 / 22%);
+}
+
 :root[data-theme="dark"] {
   color-scheme: dark;
   --color-rock: #17181C;
@@ -139,8 +179,8 @@ h3 { font-size: 1.25rem; }
 h4 { font-size: 1.1rem; }
 
 p { color: var(--color-ash); line-height: 1.7; }
-a { color: var(--color-ore); text-decoration: none; transition: var(--transition); }
-a:hover { color: var(--color-ore-light); }
+a { color: var(--color-link, var(--color-ore)); text-decoration: none; transition: var(--transition); }
+a:hover { color: var(--color-link, var(--color-ore-light)); }
 
 code, pre, .mono {
   font-family: 'JetBrains Mono', monospace;

@@ -3,7 +3,7 @@
   "privacy": {"link": "Sera ya faragha"},
   "offline": { "queued": "Imehifadhiwa kwenye kifaa hiki. Inasubiri kusawazishwa." },
   "profilePhoto": { "choose": "Picha ya wasifu", "remove": "Ondoa", "saved": "Picha ya wasifu imesasishwa", "error": "Imeshindikana kuhifadhi picha ya wasifu" },
-  "theme": { "label": "Mwonekano", "light": "Angavu", "dark": "Giza", "system": "Mfumo" },
+  "theme": { "label": "Mwonekano", "light": "Angavu", "dark": "Giza", "system": "Mfumo", "light-blue": "Samawati hafifu", "green-beige": "Kijani na krimu" },
   "nav": {
     "main": "Kuu",
     "setup": "Mipangilio",

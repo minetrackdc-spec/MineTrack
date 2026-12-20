@@ -15,7 +15,7 @@
 
 .theme-picker__choices {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.25rem;
   padding: 0.25rem;
   border: 1px solid var(--color-rock-4);
@@ -23,7 +23,8 @@
   background: var(--color-surface-soft);
 }
 
-.theme-picker__choice { position: relative; min-width: 0; cursor: pointer; }
+.theme-picker__choice { grid-column: span 2; position: relative; min-width: 0; cursor: pointer; }
+.theme-picker__choice:nth-last-child(-n+2) { grid-column: span 3; }
 
 .theme-picker__choice input {
   position: absolute;

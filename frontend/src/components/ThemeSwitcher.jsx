@@ -1,10 +1,10 @@
 import { useId, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Cloud, Leaf, Monitor, Moon, Sun } from 'lucide-react';
 import { getThemeMode, setThemeMode, subscribeThemeMode } from '../utils/theme';
 import './ThemeSwitcher.css';
 
-const icons = { light: Sun, dark: Moon, system: Monitor };
+const icons = { light: Sun, dark: Moon, system: Monitor, 'light-blue': Cloud, 'green-beige': Leaf };
 
 export default function ThemeSwitcher() {
   const { t } = useTranslation();
