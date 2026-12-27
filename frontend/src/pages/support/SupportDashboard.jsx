@@ -3,6 +3,7 @@ import {
   Radio, Compass, Plus, Wrench, Droplets, AlertTriangle, Clock, Gauge, Ruler, Headset, ChevronRight,
 } from 'lucide-react';
 import api from '../../api';
+import { isoDay } from '../../utils/field';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../../contexts/ToastContext';
@@ -20,7 +21,7 @@ const CSS = `
 background:transparent;color:var(--color-white);font:inherit;font-size:.97rem;cursor:pointer;text-align:left}
 .spt__item:last-child{border-bottom:0}
 .spt__item .mt-list__icon{color:var(--color-ash)}
-.spt__item.is-open .mt-list__icon{background:#FFF1E6;color:var(--color-ore-dark)}
+.spt__item.is-open .mt-list__icon{background:var(--color-ore-soft);color:var(--color-ore-dark)}
 .spt__item.is-open{font-weight:600}
 .spt__chev{margin-left:auto;color:var(--color-stone);transition:transform .2s ease}
 .spt__item.is-open .spt__chev{transform:rotate(90deg);color:var(--color-ore-dark)}
@@ -28,7 +29,6 @@ background:transparent;color:var(--color-white);font:inherit;font-size:.97rem;cu
 .spt__card h3{margin:0 0 .9rem;font-size:1.05rem;font-weight:500}
 `;
 
-const today = () => new Date().toISOString().slice(0, 10);
 
 const DISPATCH_ITEMS = [
   { key: 'pannes', icon: Wrench, labelKey: 'spt.breakdowns' },
@@ -49,7 +49,7 @@ export default function SupportDashboard() {
   const [sites, setSites] = useState([]);
   const [machines, setMachines] = useState([]);
   const [siteId, setSiteId] = useState('');
-  const [day, setDay] = useState(today());
+  const [day, setDay] = useState(isoDay());
   const [shift, setShift] = useState('day');
   const [openItem, setOpenItem] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -64,7 +64,7 @@ export default function SupportDashboard() {
   const [machIndex, setMachIndex] = useState({ machine_id: '', index_value: '', notes: '' });
 
   const [plans, setPlans] = useState([]);
-  const [layout, setLayout] = useState({ plan_id: '', meters: '', azimuth: '', layout_date: today(), note: '' });
+  const [layout, setLayout] = useState({ plan_id: '', meters: '', azimuth: '', layout_date: isoDay(), note: '' });
 
   useEffect(() => {
     api.get('/sites').then(({ data }) => setSites(data)).catch(() => setMsg({ type: 'err', text: t('lgs.err_server') }));
@@ -147,7 +147,7 @@ export default function SupportDashboard() {
       azimuth: layout.azimuth === '' ? null : Number(layout.azimuth),
       layout_date: layout.layout_date,
       note: layout.note || null,
-    }), t('spt.ok_layout'), () => setLayout({ plan_id: '', meters: '', azimuth: '', layout_date: today(), note: '' }));
+    }), t('spt.ok_layout'), () => setLayout({ plan_id: '', meters: '', azimuth: '', layout_date: isoDay(), note: '' }));
   };
 
   const commonBar = (
@@ -161,7 +161,7 @@ export default function SupportDashboard() {
       </div>
       <div>
         <label htmlFor="spt-date">{t('lgs.date')}</label>
-        <input id="spt-date" type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} />
+        <input id="spt-date" type="date" value={day} max={isoDay()} onChange={(e) => setDay(e.target.value)} />
       </div>
       <div>
         <label htmlFor="spt-shift">{t('lgs.shift')}</label>

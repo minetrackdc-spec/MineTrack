@@ -63,12 +63,9 @@
     "total_volume": "Volume me basika",
     "total_expenses": "Mbongo yonso me basika",
     "generating": "Ke sala...",
-    "analysis_prod_good": "Na ntangu yayi, tonnage me kuma tani {{total}}. Kisalu yayi kele mbote kibeni mpe ke songa ntomosono nene kuluta ngonda me luta. Kisalu ke tambula mbote mpe bima yina me beba kele fioti kibeni.",
-    "analysis_prod_stable": "Na ntangu yayi, tonnage me kuma tani {{total}}. Tonnage kele ndenge mosi mpe ke lungisa balukanu ya kisalu. Kisalu ke tambula mbote mpe bima yina me beba kele fioti kibeni.",
-    "analysis_hse_safe": "Na mambu ya lutaninu, kisika ya kisalu me baka mambu {{incidents}}. Kyese kele mingi sambu mambu mosi ya nene me salama ve bubu, yina ke monisa luzitu ya mibeko ya HSE mpe mbote ya lutaninu na beto.",
+    "analysis_hse_safe": "Na mambu ya lutaninu, kisika ya kisalu me baka mambu {{incidents}}.",
     "analysis_hse_danger": "Na mambu ya lutaninu, kisika ya kisalu me baka mambu {{incidents}}. Mfunu kele na kutala nswalu-nswalu sambu mambu ya nene me salama, mpe fwete bakisa lutaninu na kisalu.",
-    "analysis_finance": "Kufimpa ya mbongo ke songa mbongo yina me basika ya badolare {{expenses}}. Badje me landa mbote mutindu me kanama sambu ya bangonda tatu yayi. Kutala mbote ya bima me sadisa beto na kubebisa mbongo mingi ve.",
-    "analysis_pegs": "Ntomosono ya Pegs ke songa nzimbu ya complétion ya {{completionRate}}%. Ntangu yayi, bazone {{active}} kele na exploration to ke sala. Ndako na bisika ya kisalu me landa mbote plan ya ntomosono ya mine."
+    "analysis_pegs": "Ntomosono ya Pegs ke songa nzimbu ya complétion ya {{completionRate}}%. Ntangu yayi, bazone {{active}} kele na exploration to ke sala."
   },
   "dashboard": {
     "title": "Mbandu ya nene",

@@ -1,8 +1,9 @@
 import os
+import uuid
 import jwt
 import bcrypt
 from datetime import datetime, timezone, timedelta
-from fastapi import HTTPException, Request, Depends
+from fastapi import Header, HTTPException, Request, Depends
 
 JWT_ALGORITHM = "HS256"
 
@@ -70,6 +71,15 @@ async def get_current_user(request: Request):
     if queued_account is not None and queued_account != claims.get("sub"):
         raise HTTPException(status_code=409, detail="La saisie appartient à un autre compte")
     return claims
+
+
+def record_id(idempotency_key: str = Header("")) -> str:
+    """Identifiant du nouvel enregistrement. L'app fournit le sien : une saisie renvoyée
+    après une coupure réseau garde le même et n'est donc enregistrée qu'une fois."""
+    try:
+        return str(uuid.UUID(idempotency_key))
+    except ValueError:
+        return str(uuid.uuid4())
 
 
 def require_role(*allowed_roles: str):

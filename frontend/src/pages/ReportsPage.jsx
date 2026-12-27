@@ -5,7 +5,11 @@ import { FileBarChart2, ShieldAlert, DollarSign, Factory, Download, Loader2 } fr
 import { reportsAPI } from '../api';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { useToast } from '../contexts/ToastContext';
+import { isoDay } from '../utils/field';
+import { labelOf } from '../utils/labels';
 
+const SEVERITY_COLORS = { low: '#3B82F6', medium: '#F59E0B', high: '#EE9B5F', critical: '#EF4444' };
+const chartRows = (group) => Object.entries(group || {}).map(([code, value]) => ({ code, name: labelOf(code), value }));
 const COLORS = ['#EE9B5F', '#10B981', '#3B82F6', '#F59E0B', '#8B5CF6', '#EF4444', '#06B6D4'];
 
 const CustomTooltip = ({ active, payload, label }) => {
@@ -30,35 +34,15 @@ const CustomTooltip = ({ active, payload, label }) => {
   return null;
 };
 
+// Uniquement des phrases calculées à partir des données enregistrées.
 function getAnalysisText(type, summary, t) {
-  if (!summary) return "";
-  
-  if (type === 'production') {
-    const total = summary.production_summary?.total_tonnage || 0;
-    const isGood = total > 50000;
-    const formattedTotal = total.toLocaleString('fr-FR');
-    return isGood 
-      ? t('reports.analysis_prod_good', { total: formattedTotal }) 
-      : t('reports.analysis_prod_stable', { total: formattedTotal });
-  }
   if (type === 'hse') {
-    const incidents = summary.safety_summary?.total_incidents || 0;
-    const critical = summary.safety_summary?.by_severity?.Critical || 0;
-    return critical === 0 
-      ? t('reports.analysis_hse_safe', { incidents }) 
-      : t('reports.analysis_hse_danger', { incidents });
+    const incidents = summary.safety_summary.total_incidents;
+    const critical = summary.safety_summary.by_severity.critical || 0;
+    return t(critical ? 'reports.analysis_hse_danger' : 'reports.analysis_hse_safe', { incidents, critical });
   }
-  if (type === 'finance') {
-    const expenses = summary.financial_summary?.total_expenditure || 0;
-    return t('reports.analysis_finance', { expenses: expenses.toLocaleString('fr-FR') });
-  }
-  if (type === 'pegs') {
-    const active = summary.pegs_summary?.active || 0;
-    const total = summary.pegs_summary?.total || 0;
-    const completed = summary.pegs_summary?.completed || 0;
-    const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
-    return t('reports.analysis_pegs', { completionRate, active });
-  }
+  const { total, by_status: { active = 0, completed = 0 } } = summary.pegs_summary;
+  return t('reports.analysis_pegs', { completionRate: total ? Math.round((completed / total) * 100) : 0, active });
 }
 
 function AnalysisBlock({ text }) {
@@ -80,7 +64,7 @@ function AnalysisBlock({ text }) {
   );
 }
 
-function SummarySection({ title, icon: Icon, color, data, analysis }) {
+function SummarySection({ title, icon: Icon, color, data }) {
   return (
     <div className="card">
       <div className="card-header">
@@ -97,7 +81,6 @@ function SummarySection({ title, icon: Icon, color, data, analysis }) {
             <span style={{ fontWeight: 700, color: row.color || 'var(--color-white)' }}>{row.value}</span>
           </div>
         ))}
-        {analysis && <AnalysisBlock text={analysis} />}
       </div>
     </div>
   );
@@ -113,7 +96,7 @@ export default function ReportsPage() {
   useEffect(() => {
     reportsAPI.summary()
       .then(res => setSummary(res.data))
-      .catch(console.error)
+      .catch(() => {}) // summary reste null : message d'erreur ci-dessous
       .finally(() => setLoading(false));
   }, []);
 
@@ -129,8 +112,7 @@ export default function ReportsPage() {
       const sections = [
         { title: t('reports.summary_prod'), blocks: [
           { type: 'p', text: `${t('reports.total_tonnage')} : ${number(summary?.production_summary?.total_tonnage)} t\n${t('reports.total_volume')} : ${number(summary?.production_summary?.total_volume_m3)} m³` },
-          table(t('reports.summary_prod'), Object.entries(summary?.production_summary?.by_material || {}).map(([name, value]) => ({ name, value })), (value) => `${number(value)} t`),
-          { type: 'p', text: getAnalysisText('production', summary, t) },
+          table(t('reports.summary_prod'), chartRows(summary?.production_summary?.by_material), (value) => `${number(value)} t`),
         ] },
         { title: 'PEG', blocks: [
           { type: 'p', text: `${t('reports.total_pegs')} : ${number(summary?.pegs_summary?.total)}` },
@@ -141,19 +123,18 @@ export default function ReportsPage() {
         { title: t('reports.summary_hse'), blocks: [
           { type: 'p', text: `${t('kpi.hse_incidents')} : ${number(summary?.safety_summary?.total_incidents)}` },
           table(t('reports.hse_by_severity'), hseBySeverity, number),
-          table(t('reports.summary_hse'), Object.entries(summary?.safety_summary?.by_type || {}).map(([name, value]) => ({ name, value })), number),
+          table(t('reports.summary_hse'), chartRows(summary?.safety_summary?.by_type), number),
           { type: 'p', text: getAnalysisText('hse', summary, t) },
         ] },
         { title: t('reports.summary_fin'), blocks: [
           { type: 'p', text: `${t('reports.total_expenses')} : ${number(summary?.financial_summary?.total_expenditure)} $` },
           table(t('reports.fin_by_category'), finByCategory, (value) => `${number(value)} $`),
-          { type: 'p', text: getAnalysisText('finance', summary, t) },
         ] },
       ];
       await generateReport({
         title: t('reports.title'),
         period: new Date().toLocaleDateString('fr-FR'),
-        fileName: `Rapport_Minetrack_${new Date().toISOString().split('T')[0]}.pdf`,
+        fileName: `Rapport_Minetrack_${isoDay()}.pdf`,
         sections,
       });
     } catch {
@@ -172,16 +153,12 @@ export default function ReportsPage() {
     );
   }
 
-  const pegsByStatus = Object.entries(summary?.pegs_summary?.by_status || {}).map(([name, value]) => ({ name, value }));
-  const pegsByZone = Object.entries(summary?.pegs_summary?.by_zone || {}).map(([name, value]) => ({ name, value }));
-  const finByCategory = Object.entries(summary?.financial_summary?.by_category || {}).map(([name, value]) => ({
-    name: {
-      fuel: 'Carburant', maintenance: 'Maintenance', labor: 'Main-d\'œuvre',
-      explosives: 'Explosifs', equipment: 'Équipements', other: 'Autre'
-    }[name] || name,
-    value
-  }));
-  const hseBySeverity = Object.entries(summary?.safety_summary?.by_severity || {}).map(([name, value]) => ({ name, value }));
+  if (!summary) return <p role="alert">{t('module.load_error')}</p>;
+
+  const pegsByStatus = chartRows(summary.pegs_summary.by_status);
+  const pegsByZone = chartRows(summary.pegs_summary.by_zone);
+  const finByCategory = chartRows(summary.financial_summary.by_category);
+  const hseBySeverity = chartRows(summary.safety_summary.by_severity);
 
   return (
     <div id="report-content">
@@ -293,15 +270,15 @@ export default function ReportsPage() {
               <ResponsiveContainer width="100%" height={200}>
                 <PieChart>
                   <Pie data={hseBySeverity} cx="50%" cy="50%" outerRadius={80} paddingAngle={3} dataKey="value">
-                    {hseBySeverity.map((_, i) => <Cell key={i} fill={['#3B82F6', '#F59E0B', '#EE9B5F', '#EF4444'][i % 4]} />)}
+                    {hseBySeverity.map((e) => <Cell key={e.code} fill={SEVERITY_COLORS[e.code] || '#8B8E95'} />)}
                   </Pie>
                   <Tooltip content={<CustomTooltip />} />
                 </PieChart>
               </ResponsiveContainer>
               <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'center', marginTop: '0.5rem' }}>
-                {hseBySeverity.map((e, i) => (
+                {hseBySeverity.map((e) => (
                   <span key={e.name} style={{ fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <span style={{ width: 10, height: 10, borderRadius: '50%', background: ['#3B82F6', '#F59E0B', '#EE9B5F', '#EF4444'][i % 4], display: 'inline-block' }}></span>
+                    <span style={{ width: 10, height: 10, borderRadius: '50%', background: SEVERITY_COLORS[e.code] || '#8B8E95', display: 'inline-block' }}></span>
                     {e.name}: <strong style={{ color: 'var(--color-white)' }}>{e.value}</strong>
                   </span>
                 ))}
@@ -324,14 +301,13 @@ export default function ReportsPage() {
               <BarChart data={finByCategory} margin={{ top: 5, right: 10, bottom: 5, left: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-rock-3)" />
                 <XAxis dataKey="name" tick={{ fill: 'var(--color-ash)', fontSize: 12 }} />
-                <YAxis tick={{ fill: 'var(--color-stone)', fontSize: 11 }} tickFormatter={v => `$${(v/1000).toFixed(0)}k`} />
+                <YAxis tick={{ fill: 'var(--color-stone)', fontSize: 11 }} tickFormatter={v => `$${v >= 1000 ? `${v / 1000}k` : v}`} />
                 <Tooltip content={<CustomTooltip />} />
                 <Bar dataKey="value" name="Montant ($)" radius={6}>
                   {finByCategory.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
-            <AnalysisBlock text={getAnalysisText('finance', summary, t)} />
           </div>
         </div>
 
@@ -341,9 +317,8 @@ export default function ReportsPage() {
             title={t('reports.summary_prod')}
             icon={Factory}
             color="var(--color-gold)"
-            analysis={getAnalysisText('production', summary, t)}
             data={Object.entries(summary?.production_summary?.by_material || {}).map(([k, v]) => ({
-              label: k, value: `${v.toLocaleString('fr-FR')} t`, color: 'var(--color-gold)'
+              label: k, value: `${v.toLocaleString('fr-FR')} t`, color: 'var(--color-ore-dark)'
             }))}
           />
           <SummarySection
@@ -351,12 +326,9 @@ export default function ReportsPage() {
             icon={DollarSign}
             color="var(--color-emerald)"
             data={Object.entries(summary?.financial_summary?.by_category || {}).map(([k, v]) => ({
-              label: {
-                fuel: 'Carburant', maintenance: 'Maintenance', labor: 'Main-d\'œuvre',
-                explosives: 'Explosifs', equipment: 'Équipements', other: 'Autre'
-              }[k] || k,
+              label: labelOf(k),
               value: `$${v.toLocaleString('fr-FR')}`,
-              color: 'var(--color-emerald)'
+              color: 'var(--color-ok-text)'
             }))}
           />
           <SummarySection
@@ -366,8 +338,8 @@ export default function ReportsPage() {
             data={[
               { label: t('dashboard.pegs_total'), value: summary?.safety_summary?.total_incidents ?? 0 },
               ...Object.entries(summary?.safety_summary?.by_type || {}).map(([k, v]) => ({
-                label: k, value: v,
-                color: k === 'accident' || k === 'critical' ? 'var(--color-ruby)' : 'var(--color-chalk)'
+                label: labelOf(k), value: v,
+                color: k === 'accident' ? 'var(--color-err-text)' : 'var(--color-chalk)'
               }))
             ]}
           />

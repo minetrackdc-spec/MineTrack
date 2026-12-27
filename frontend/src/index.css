@@ -44,6 +44,8 @@
   --color-warning: #F59E0B;
   --color-danger: #EF4444;
   --color-info: #3B82F6;
+  --color-err-text: #DC2626;
+  --color-ok-text: #047857;
 
   --sidebar-width: 260px;
   --sidebar-collapsed: 72px;
@@ -116,6 +118,8 @@
   --color-surface-soft: #292B32;
   --color-ore-soft: #392A22;
   --color-ore-dark: #FFB681;
+  --color-err-text: #F87171;
+  --color-ok-text: #34D399;
   --color-hero: linear-gradient(150deg, #513425 0%, var(--color-ore-soft) 55%, var(--color-rock) 100%);
   --shadow-lg: 0 18px 48px rgb(0 0 0 / 35%);
 }
@@ -148,6 +152,7 @@
 
 /* ─── Reset & Base ───────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+button, input, select, textarea { font-family: inherit; }
 
 html {
   font-size: 14px;
@@ -320,7 +325,7 @@ code, pre, .mono {
 }
 
 .nav-item.active {
-  background: #FFF1E6;
+  background: var(--color-ore-soft);
   color: var(--color-ore-dark);
   border-color: transparent;
   box-shadow: none;
@@ -900,7 +905,7 @@ tbody tr:hover { background: rgba(17,18,20,0.03); }
 
 .auth-input {
   width: 100%;
-  background: #F7F8FA;
+  background: var(--color-surface-soft);
   border: 1px solid var(--color-rock-3);
   color: var(--color-white);
   padding: 0.8rem 1rem;
@@ -1088,7 +1093,7 @@ tbody tr:hover { background: rgba(17,18,20,0.03); }
 }
 
 .miner-action-card {
-  background: #FFFFFF;
+  background: var(--color-rock-2);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(17,18,20,0.05);
@@ -1105,7 +1110,7 @@ tbody tr:hover { background: rgba(17,18,20,0.03); }
 
 .miner-action-card:hover {
   transform: translateY(-4px);
-  background: #FFFFFF;
+  background: var(--color-rock-2);
   border-color: rgba(238, 155, 95, 0.3);
   box-shadow: 0 10px 30px rgba(17,18,20,0.06), 0 0 20px rgba(238, 155, 95, 0.1);
 }
@@ -1252,7 +1257,7 @@ tbody tr:hover { background: rgba(17,18,20,0.03); }
 
 .form-input, .form-select, .form-textarea {
   width: 100%;
-  background: #F7F8FA;
+  background: var(--color-surface-soft);
   border: 1px solid var(--color-rock-3);
   color: var(--color-white);
   padding: 0.8rem 1rem;
@@ -1285,7 +1290,7 @@ tbody tr:hover { background: rgba(17,18,20,0.03); }
   border-color: var(--color-ore);
   box-shadow: 0 0 0 3px rgba(238, 155, 95, 0.15);
   outline: none;
-  background: #F7F8FA;
+  background: var(--color-surface-soft);
 }
 
 .form-input::placeholder, .form-textarea::placeholder {
@@ -1298,7 +1303,7 @@ tbody tr:hover { background: rgba(17,18,20,0.03); }
   height: 1.25rem;
   border: 2px solid var(--color-rock-4);
   border-radius: 4px;
-  background: #F7F8FA;
+  background: var(--color-surface-soft);
   cursor: pointer;
   position: relative;
   transition: all 0.2s ease;
@@ -1542,10 +1547,10 @@ select.premium-input option { background: var(--color-rock-2); color: var(--colo
   cursor: pointer; text-decoration: none; transition: var(--transition);
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
 }
-.mt-round:hover { background: #fff; }
+.mt-round:hover { background: var(--color-rock-2); }
 .mt-round__dot {
   position: absolute; top: 9px; right: 10px; width: 9px; height: 9px; border-radius: 50%;
-  background: var(--color-ore); border: 2px solid #fff;
+  background: var(--color-ore); border: 2px solid var(--color-rock-2);
 }
 .mt-hero__date { font-size: 0.95rem; color: var(--color-ash); margin: 0 0 0.2rem; }
 .mt-hero__title { font-size: 2.15rem; line-height: 1.12; font-weight: 500; letter-spacing: -0.03em; color: var(--color-white); margin: 0; }
@@ -1571,6 +1576,7 @@ a.mt-card:hover, button.mt-card:hover { box-shadow: var(--shadow-md); transform:
 .mt-pill--ore { background: var(--color-ore); }
 .mt-pill--soft-red { background: #FDE8E8; color: #DC2626; }
 .mt-pill--soft-green { background: #E7F7EF; color: #047857; }
+.mt-pill--soft-yellow { background: #FEF3D7; color: #B45309; }
 .mt-pill--soft-gray { background: #EEF0F3; color: #5B5E66; }
 
 .mt-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
@@ -1721,7 +1727,7 @@ a.mt-card:hover, button.mt-card:hover { box-shadow: var(--shadow-md); transform:
 }
 .mt-form textarea { min-height: 5rem; resize: vertical; }
 .mt-form input:focus, .mt-form select:focus, .mt-form textarea:focus {
-  background: #fff; border-color: var(--color-ore); box-shadow: 0 0 0 3px rgba(238, 155, 95, 0.14);
+  background: var(--color-rock-2); border-color: var(--color-ore); box-shadow: 0 0 0 3px rgba(238, 155, 95, 0.14);
 }
 .mt-form select {
   appearance: none; padding-right: 2.25rem; cursor: pointer;
@@ -1745,8 +1751,8 @@ a.mt-card:hover, button.mt-card:hover { box-shadow: var(--shadow-md); transform:
 .mt-table-wrap { overflow-x: auto; margin: 0 -0.25rem; }
 
 .mt-msg { margin: 0.9rem 0 0; font-size: 0.88rem; }
-.mt-msg.err { color: #DC2626; }
-.mt-msg.ok { color: #047857; }
+.mt-msg.err { color: var(--color-err-text); }
+.mt-msg.ok { color: var(--color-ok-text); }
 
 /* Pages a contenu centre (formulaires) : largeur de lecture confortable */
 .mt-page { max-width: 60rem; }

@@ -1,8 +1,9 @@
 import api from '../api';
-import { getOfflineAccount, getQueue, removeFromQueue } from './offlineQueue';
+import { getOfflineAccount, getQueue, markRejected, removeFromQueue } from './offlineQueue';
 
 let syncing = false;
-const PERMANENT_REJECTIONS = new Set([400, 403, 404, 413, 422]);
+const PERMANENT_REJECTIONS = new Set([400, 403, 404, 409, 413, 422]);
+const OTHER_ACCOUNT = 'La saisie appartient à un autre compte'; // 409 passager (auth_utils.py)
 
 export async function syncOfflineQueue() {
   if (navigator.locks) {
@@ -33,17 +34,19 @@ async function replayOfflineQueue() {
           method: item.method,
           url: item.url,
           data: item.data,
-          headers: { 'X-MineTrack-Account': account },
+          headers: { 'X-MineTrack-Account': account, ...(item.key && { 'Idempotency-Key': item.key }) },
           offlineReplay: true,
+          timeout: 180000, // photos sur un réseau lent
         });
         await removeFromQueue(item.id);
         synced++;
       } catch (error) {
         // Refus définitif (données invalides, droits insuffisants, ressource absente) :
-        // la rejouer toutes les 30 s ne la ferait jamais passer, on la retire et on le signale.
-        // 401, 409, 429, 5xx et coupure réseau : la saisie reste en file pour un prochain essai.
-        if (PERMANENT_REJECTIONS.has(error.response?.status)) {
-          await removeFromQueue(item.id);
+        // la rejouer toutes les 30 s ne la ferait jamais passer, on la met de côté et on le signale.
+        // 401, 429, 5xx et coupure réseau : la saisie reste en file pour un prochain essai.
+        const detail = error.response?.data?.detail;
+        if (PERMANENT_REJECTIONS.has(error.response?.status) && detail !== OTHER_ACCOUNT) {
+          await markRejected(item, typeof detail === 'string' ? detail : 'valeurs invalides');
           rejected++;
         } else {
           failed++;

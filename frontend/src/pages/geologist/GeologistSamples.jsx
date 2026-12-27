@@ -1,43 +1,87 @@
-import { useState } from 'react';
-import { FlaskConical, Search, Filter, Download, Plus, MapPin, Camera, CheckCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { FlaskConical, Search, Download, Plus } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
+import { useAuth } from '../../contexts/AuthContext';
+import { geologyAPI } from '../../api';
+import PegInput from '../../components/PegInput';
+import { asList, gradeText, isoDay } from '../../utils/field';
+import { isOfflineQueued, offlineQueuedText } from '../../utils/offlineFeedback';
+
+const GRADES = [
+  ['grade_au_gt', 'Or (g/t)'],
+  ['grade_cu_pct', 'Cuivre (%)'],
+  ['grade_co_pct', 'Cobalt (%)'],
+  ['grade_coltan_gt', 'Coltan (g/t)'],
+];
+const card = { background: 'var(--color-rock-2)', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '1.5rem' };
+const heading = { color: 'var(--color-white)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.75rem' };
+const wide = { gridColumn: '1 / -1' };
 
 export default function GeologistSamples() {
-  const [view, setView] = useState('list'); // 'list' or 'new'
-  const [isGpsLoading, setIsGpsLoading] = useState(false);
-  const [gpsCoords, setGpsCoords] = useState('');
-  const [showFilters, setShowFilters] = useState(false);
-  const [search, setSearch] = useState('');
-  const [showValidated, setShowValidated] = useState(true);
-  const [showPending, setShowPending] = useState(true);
   const { toast } = useToast();
+  const { user } = useAuth();
+  const [view, setView] = useState('list'); // 'list' ou 'new'
+  const [samples, setSamples] = useState(null); // null = pas encore chargé
+  const [failed, setFailed] = useState(false);
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all'); // all | done | pending
+  const [busy, setBusy] = useState(false);
 
-  const samples = [
-    { id: 'LAB-2026-045', peg: '10L-XC5SS', grade: '2.3%', status: 'Validé', date: '15/06/2026' },
-    { id: 'LAB-2026-046', peg: '11L-FWS', grade: '1.8%', status: 'En attente', date: '14/06/2026' },
-    { id: 'LAB-2026-047', peg: '11L-XC3SS', grade: '-', status: 'En attente', date: '17/06/2026' },
-  ];
+  const load = () => geologyAPI.list()
+    .then(({ data }) => { setSamples(asList(data)); setFailed(false); })
+    .catch(() => setFailed(true));
 
-  const visibleSamples = samples.filter(s => {
-    if (s.status === 'Validé' && !showValidated) return false;
-    if (s.status === 'En attente' && !showPending) return false;
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      if (!s.id.toLowerCase().includes(q) && !s.peg.toLowerCase().includes(q)) return false;
+  useEffect(() => { load(); }, []);
+
+  const all = samples || [];
+  const q = search.trim().toLowerCase();
+  const visible = all.filter((s) =>
+    (filter === 'all' || Boolean(gradeText(s)) === (filter === 'done'))
+    && (!q || `${s.sample_id} ${s.peg_id || ''}`.toLowerCase().includes(q)));
+  const done = all.filter(gradeText).length;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const optional = (key) => (f.get(key) === '' ? null : Number(f.get(key)));
+    if (Number(f.get('depth_to')) < Number(f.get('depth_from'))) {
+      toast('La profondeur de fin doit être supérieure ou égale à celle de début.', 'error');
+      return;
     }
-    return true;
-  });
+    setBusy(true);
+    try {
+      const res = await geologyAPI.create({
+        sample_id: f.get('sample_id').trim(),
+        peg_id: f.get('peg_id').trim(),
+        date: f.get('date'),
+        depth_from: Number(f.get('depth_from')),
+        depth_to: Number(f.get('depth_to')),
+        rock_type: f.get('rock_type').trim(),
+        ...Object.fromEntries(GRADES.map(([key]) => [key, optional(key)])),
+        geologist: user?.name || user?.email,
+        notes: f.get('notes').trim() || null,
+      });
+      if (isOfflineQueued(res)) toast(offlineQueuedText(), 'info');
+      else { toast('Échantillon enregistré', 'success'); load(); }
+      setView('list');
+    } catch (err) {
+      toast(err?.response?.data?.detail || "Erreur : l'échantillon n'a pas pu être enregistré", 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const exportSamples = async () => {
     try {
       const { downloadXlsx } = await import('../../utils/xlsx');
-      downloadXlsx(`echantillons_minetrack_${new Date().toISOString().slice(0,10)}.xlsx`, 'Echantillons', [
-        { header: 'N° Lot', width: 18 },
-        { header: 'PEG', width: 16 },
-        { header: 'Teneur', width: 12 },
-        { header: 'Statut', width: 14 },
+      downloadXlsx(`echantillons_minetrack_${isoDay()}.xlsx`, 'Echantillons', [
+        { header: 'N° Lot', width: 18 }, { header: 'PEG', width: 16 }, { header: 'Roche', width: 18 },
+        { header: 'De (m)', width: 10 }, { header: 'À (m)', width: 10 },
+        ...GRADES.map(([, header]) => ({ header, width: 14 })),
         { header: 'Date', width: 14 },
-      ], visibleSamples.map(s => [s.id, s.peg, s.grade, s.status, s.date]));
+      ], visible.map((s) => [
+        s.sample_id, s.peg_id, s.rock_type, s.depth_from, s.depth_to, ...GRADES.map(([key]) => s[key]), s.date,
+      ]));
       toast('Export Excel généré avec succès', 'success');
     } catch {
       toast("Erreur lors de l'export", 'error');
@@ -47,173 +91,82 @@ export default function GeologistSamples() {
   if (view === 'new') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', maxWidth: '800px', margin: '0 auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 style={{ color: 'var(--color-white)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <FlaskConical size={24} color="var(--color-info)" />
-            NOUVEL ÉCHANTILLON - Saisie
-          </h2>
-          <button onClick={() => setView('list')} style={{ background: 'transparent', border: '1px solid var(--color-stone)', color: 'var(--color-chalk)', padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', cursor: 'pointer' }}>
-            Annuler
-          </button>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+          <h2 style={heading}><FlaskConical size={24} color="var(--color-info)" /> Nouvel échantillon</h2>
+          <button type="button" className="premium-button secondary" onClick={() => setView('list')}>Annuler</button>
         </div>
 
-        <div style={{ background: 'var(--color-rock-2)', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '2rem', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', background: 'rgba(16, 185, 129, 0.1)', border: '1px solid var(--color-emerald)', borderRadius: 'var(--radius-md)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-white)', fontWeight: 600 }}>
-              <MapPin size={18} color="var(--color-emerald)" />
-              GPS : -13.2456, 28.1234
-              <span style={{ color: 'var(--color-emerald)', marginLeft: '1rem' }}><CheckCircle size={16} style={{ verticalAlign: 'middle', marginRight: '4px' }}/> (Précision 2m)</span>
-            </div>
-            <button style={{ background: 'rgba(17,18,20,0.1)', border: 'none', color: 'var(--color-white)', padding: '0.5rem 1rem', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Camera size={16} /> Ajouter Photo
-            </button>
-          </div>
-
-          <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-            <div>
-              <label style={{ display: 'block', color: 'var(--color-stone)', fontSize: '0.85rem', marginBottom: '0.5rem' }}>PEG</label>
-              <select className="premium-input" style={{ width: '100%' }}>
-                <option>10L-XC5SS</option>
-                <option>11L-FWS</option>
-              </select>
-            </div>
-            <div>
-              <label style={{ display: 'block', color: 'var(--color-stone)', fontSize: '0.85rem', marginBottom: '0.5rem' }}>Date/Heure</label>
-              <input type="datetime-local" className="premium-input" style={{ width: '100%' }} defaultValue="2026-06-17T10:00" />
-            </div>
-          </div>
-
-          <div>
-            <h4 style={{ color: 'var(--color-gold)', margin: '0 0 1rem 0', fontSize: '0.9rem', textTransform: 'uppercase' }}>COORDONNÉES PRÉCISES</h4>
-            <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '1rem' }}>
-              <div><label className="form-label">Latitude</label><input type="text" className="premium-input" defaultValue="-13.2456" /></div>
-              <div><label className="form-label">Longitude</label><input type="text" className="premium-input" defaultValue="28.1234" /></div>
-              <div><label className="form-label">Prof. (m)</label><input type="number" className="premium-input" defaultValue="12.5" /></div>
-              <div><label className="form-label">Alt. (m)</label><input type="number" className="premium-input" defaultValue="1450" /></div>
-            </div>
-          </div>
-
-          <div>
-            <h4 style={{ color: 'var(--color-info)', margin: '0 0 1rem 0', fontSize: '0.9rem', textTransform: 'uppercase' }}>TYPE DE ROCHE</h4>
-            <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-              <div><label className="form-label">Type</label>
-                <select className="premium-input" style={{ width: '100%' }}><option>Pegmatite</option><option>Schiste</option></select>
-              </div>
-              <div><label className="form-label">Couleur</label><input type="text" className="premium-input" defaultValue="Blanc-rosé" /></div>
-              <div style={{ gridColumn: '1 / -1' }}><label className="form-label">Minéralogie</label><input type="text" className="premium-input" defaultValue="Quartz, Feldspath, Mica, Tourmaline" /></div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
-            <button className="premium-button" style={{ flex: 1, justifyContent: 'center' }} onClick={() => { toast('Échantillon enregistré avec succès', 'success'); setView('list'); }}>✅ VALIDER</button>
-            <button className="premium-button secondary" style={{ flex: 1, justifyContent: 'center' }} onClick={() => toast('Échantillon transmis au laboratoire', 'info')}>📤 ENVOYER AU LABO</button>
-          </div>
-        </div>
+        <form onSubmit={handleSubmit} style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: '1.25rem' }}>
+          <div><label className="form-label" htmlFor="smp-id">N° de lot</label><input id="smp-id" name="sample_id" className="form-input" placeholder="Ex : LAB-2026-045" required /></div>
+          <div><label className="form-label" htmlFor="smp-peg">PEG</label><PegInput id="smp-peg" name="peg_id" required /></div>
+          <div><label className="form-label" htmlFor="smp-date">Date de prélèvement</label><input id="smp-date" type="date" name="date" className="form-input" defaultValue={isoDay()} max={isoDay()} required /></div>
+          <div><label className="form-label" htmlFor="smp-rock">Type de roche</label><input id="smp-rock" name="rock_type" className="form-input" placeholder="Pegmatite, schiste…" required /></div>
+          <div><label className="form-label" htmlFor="smp-from">Profondeur de (m)</label><input id="smp-from" type="number" name="depth_from" min="0" step="0.1" className="form-input" required /></div>
+          <div><label className="form-label" htmlFor="smp-to">Profondeur à (m)</label><input id="smp-to" type="number" name="depth_to" min="0" step="0.1" className="form-input" required /></div>
+          <p style={{ ...wide, margin: 0, color: 'var(--color-stone)', fontSize: '0.85rem' }}>
+            Teneurs : laissez vide si le laboratoire n'a pas encore répondu.
+          </p>
+          {GRADES.map(([key, label]) => (
+            <div key={key}><label className="form-label" htmlFor={`smp-${key}`}>{label}</label><input id={`smp-${key}`} type="number" name={key} min="0" step="0.01" className="form-input" /></div>
+          ))}
+          <div style={wide}><label className="form-label" htmlFor="smp-notes">Notes (couleur, minéralogie, position…)</label><textarea id="smp-notes" name="notes" className="form-textarea" rows={3} /></div>
+          <button type="submit" className="premium-button" disabled={busy} style={{ ...wide, justifyContent: 'center' }}>{busy ? 'Envoi…' : 'Enregistrer'}</button>
+        </form>
       </div>
     );
   }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 style={{ color: 'var(--color-white)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <FlaskConical size={28} color="var(--color-info)" />
-          LISTE DES ÉCHANTILLONS
-        </h2>
-        <button onClick={() => setView('new')} className="premium-button">
-          <Plus size={18} /> NOUVEL ÉCHANTILLON
-        </button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+        <h2 style={heading}><FlaskConical size={28} color="var(--color-info)" /> Échantillons</h2>
+        <button type="button" onClick={() => setView('new')} className="premium-button"><Plus size={18} /> Nouvel échantillon</button>
       </div>
 
-      <div style={{ background: 'var(--color-rock-2)', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-        
-        {/* Toolbar */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', gap: '1rem', flex: 1 }}>
-            <div style={{ position: 'relative', flex: 1, maxWidth: '400px' }}>
-              <Search size={18} color="var(--color-stone)" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)' }} />
-              <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher échantillon..." className="premium-input" style={{ width: '100%', paddingLeft: '2.5rem' }} />
-            </div>
-            <button 
-              onClick={() => {
-                setIsGpsLoading(true);
-                toast('Recherche de satellites GPS...', 'info');
-                setTimeout(() => {
-                  setGpsCoords('-13.2456, 28.1234');
-                  setIsGpsLoading(false);
-                  toast('Position GPS acquise (Précision 2m)', 'success');
-                }, 2000);
-              }}
-              style={{ background: 'var(--color-rock)', border: '1px solid var(--color-rock-3)', color: 'var(--color-chalk)', padding: '0 1rem', borderRadius: 'var(--radius-md)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-            >
-              {isGpsLoading ? <span className="dot dot-green"></span> : <MapPin size={16} />}
-              GPS {gpsCoords && <span style={{color: 'var(--color-emerald)', fontSize: '0.8rem'}}>({gpsCoords})</span>}
-            </button>
+      <div style={{ ...card, display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+          <div style={{ position: 'relative', flex: '1 1 200px' }}>
+            <Search size={18} color="var(--color-stone)" style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)' }} />
+            <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Lot ou PEG…" aria-label="Rechercher un échantillon" className="form-input" style={{ width: '100%', paddingLeft: '2.75rem' }} />
           </div>
-          <div style={{ display: 'flex', gap: '1rem', position: 'relative' }}>
-            <button 
-              onClick={() => setShowFilters(!showFilters)}
-              style={{ background: 'transparent', border: '1px solid var(--color-stone)', color: 'var(--color-chalk)', padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-            >
-              <Filter size={16} /> Filtres
-            </button>
-            {showFilters && (
-              <div style={{ position: 'absolute', top: '100%', left: 0, marginTop: '0.5rem', background: 'var(--color-rock-2)', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-md)', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', zIndex: 10, boxShadow: 'var(--shadow-lg)' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-white)' }}><input type="checkbox" checked={showValidated} onChange={e => setShowValidated(e.target.checked)} /> Validés</label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-white)' }}><input type="checkbox" checked={showPending} onChange={e => setShowPending(e.target.checked)} /> En attente</label>
-              </div>
-            )}
-            <button 
-              onClick={exportSamples}
-              style={{ background: 'transparent', border: '1px solid var(--color-stone)', color: 'var(--color-chalk)', padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-            >
-              <Download size={16} /> Exporter
-            </button>
-          </div>
+          <select className="form-select" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filtrer par résultat" style={{ width: 'auto' }}>
+            <option value="all">Tous</option>
+            <option value="done">Résultat reçu</option>
+            <option value="pending">En attente du labo</option>
+          </select>
+          <button type="button" className="premium-button secondary" onClick={exportSamples} disabled={!visible.length}><Download size={16} /> Exporter</button>
         </div>
 
-        {/* Table */}
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', color: 'var(--color-chalk)' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--color-rock-3)' }}>
-                <th style={{ padding: '1rem', color: 'var(--color-stone)', fontWeight: 600 }}>N° Lot</th>
-                <th style={{ padding: '1rem', color: 'var(--color-stone)', fontWeight: 600 }}>PEG</th>
-                <th style={{ padding: '1rem', color: 'var(--color-stone)', fontWeight: 600 }}>Teneur</th>
-                <th style={{ padding: '1rem', color: 'var(--color-stone)', fontWeight: 600 }}>Statut</th>
-                <th style={{ padding: '1rem', color: 'var(--color-stone)', fontWeight: 600 }}>Date</th>
-              </tr>
-            </thead>
+        {failed && <p role="alert" style={{ margin: 0, color: 'var(--color-err-text)' }}>Impossible de charger les échantillons.</p>}
+
+        <div className="mt-table-wrap">
+          <table className="mt-table">
+            <thead><tr>{['N° Lot', 'PEG', 'Roche', 'Teneurs', 'Statut', 'Date'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
             <tbody>
-              {visibleSamples.map((samp, idx) => (
-                <tr key={idx} style={{ borderBottom: '1px solid var(--color-rock-3)', transition: 'background 0.2s', cursor: 'pointer' }} onMouseOver={(e) => e.currentTarget.style.background = 'var(--color-rock)'} onMouseOut={(e) => e.currentTarget.style.background = 'transparent'}>
-                  <td style={{ padding: '1rem', fontWeight: 700, fontFamily: 'monospace' }}>#{samp.id}</td>
-                  <td style={{ padding: '1rem' }}>{samp.peg}</td>
-                  <td style={{ padding: '1rem', color: samp.grade !== '-' ? 'var(--color-gold)' : 'var(--color-ash)', fontWeight: 700 }}>{samp.grade}</td>
-                  <td style={{ padding: '1rem' }}>
-                    <span style={{ 
-                      background: samp.status === 'Validé' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(245, 158, 11, 0.1)', 
-                      color: samp.status === 'Validé' ? 'var(--color-emerald)' : 'var(--color-warning)',
-                      padding: '0.2rem 0.5rem', borderRadius: '12px', fontSize: '0.8rem', fontWeight: 600
-                    }}>
-                      {samp.status === 'Validé' ? '✅' : '⏳'} {samp.status}
-                    </span>
-                  </td>
-                  <td style={{ padding: '1rem', color: 'var(--color-stone)' }}>{samp.date}</td>
-                </tr>
-              ))}
+              {samples && visible.length === 0 && <tr><td colSpan={6} style={{ color: 'var(--color-stone)' }}>Aucun échantillon.</td></tr>}
+              {visible.map((s) => {
+                const grades = gradeText(s);
+                return (
+                  <tr key={s._id}>
+                    <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{s.sample_id}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{s.peg_id || '—'}</td>
+                    <td>{s.rock_type}</td>
+                    <td style={{ fontWeight: 700 }}>{grades || '—'}</td>
+                    <td><span className={`mt-pill ${grades ? 'mt-pill--soft-green' : 'mt-pill--soft-yellow'}`}>{grades ? 'Résultat reçu' : 'En attente'}</span></td>
+                    <td>{s.date || '—'}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
 
-        {/* Stats */}
-        <div style={{ display: 'flex', gap: '2rem', padding: '1rem', background: 'var(--color-rock)', borderRadius: 'var(--radius-md)', marginTop: '1rem' }}>
-          <div style={{ color: 'var(--color-stone)' }}>Total: <strong style={{ color: 'var(--color-white)' }}>12</strong></div>
-          <div style={{ color: 'var(--color-stone)' }}>Validés: <strong style={{ color: 'var(--color-emerald)' }}>8</strong></div>
-          <div style={{ color: 'var(--color-stone)' }}>En attente: <strong style={{ color: 'var(--color-warning)' }}>4</strong></div>
-          <div style={{ color: 'var(--color-stone)', marginLeft: 'auto' }}>Teneur max: <strong style={{ color: 'var(--color-gold)' }}>3.2%</strong></div>
-        </div>
-
+        {samples && (
+          <p style={{ margin: 0, color: 'var(--color-stone)' }}>
+            Total : <strong>{all.length}</strong> · Résultats reçus : <strong>{done}</strong> · En attente : <strong>{all.length - done}</strong>
+            {all.length >= 200 && ' (200 plus récents)'}
+          </p>
+        )}
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import api, { dashboardAPI, miniReportsAPI, faceExaminationsAPI, supervisorAPI }
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
 import PageHero from '../../components/PageHero';
+import { asList, currentShift, isoDay } from '../../utils/field';
 import {
   Settings2, Bell, MapPinned, ArrowRight, CalendarDays, Clock3, MapPin, TrendingUp, Truck,
   ShieldAlert, Activity, Map as MapIcon, Wrench, FileText, Eye, ClipboardPlus,
@@ -14,14 +15,11 @@ const EXTRA_REPORTS = { re_entry: 'sup.rt_re_entry', vent_service: 'sup.rt_vent_
 
 const SHIFT_HOURS = { day: '06:00 – 18:00', night: '18:00 – 06:00' };
 
-const currentShift = (d) => (d.getHours() >= 6 && d.getHours() < 18 ? 'day' : 'night');
-const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const shortDay = (iso, locale = 'fr-FR') => {
   if (!iso) return '—';
   const d = new Date(`${iso}T12:00:00`);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(locale, { day: '2-digit', month: 'short' }).replace('.', '');
 };
-const asList = (data) => (Array.isArray(data) ? data : data?.items || []);
 
 function MiniBars({ rows, valueKey, unit, color }) {
   const max = Math.max(1, ...rows.map((r) => r[valueKey] || 0));
@@ -161,7 +159,7 @@ export default function SupervisorDashboard() {
         <div className="mt-span">
           {recent.length === 0 ? (
             <Link to="/supervisor/shift-reports" className="mt-card mt-card--row">
-              <div className="mt-list__icon" style={{ background: '#FFF1E6', color: 'var(--color-ore-dark)' }}><ClipboardPlus size={18} /></div>
+              <div className="mt-list__icon" style={{ background: 'var(--color-ore-soft)', color: 'var(--color-ore-dark)' }}><ClipboardPlus size={18} /></div>
               <div style={{ flex: 1 }}>
                 <p className="mt-card__title" style={{ margin: 0 }}>{t('sup.no_reports')}</p>
                 <p className="mt-card__eyebrow" style={{ fontSize: '0.85rem' }}>
@@ -189,7 +187,7 @@ export default function SupervisorDashboard() {
                         <span className="mt-event__meta"><MapIcon size={15} strokeWidth={1.6} />{r.site_name || t('sup.site')}</span>
                       </div>
                       {r.created_by && (
-                        <span title={r.created_by} style={{ width: 30, height: 30, borderRadius: '50%', background: '#FFF1E6', color: 'var(--color-ore-dark)', display: 'grid', placeItems: 'center', fontSize: '0.8rem', fontWeight: 600, flexShrink: 0 }}>
+                        <span title={r.created_by} style={{ width: 30, height: 30, borderRadius: '50%', background: 'var(--color-ore-soft)', color: 'var(--color-ore-dark)', display: 'grid', placeItems: 'center', fontSize: '0.8rem', fontWeight: 600, flexShrink: 0 }}>
                           {String(r.created_by).slice(0, 1).toUpperCase()}
                         </span>
                       )}
@@ -214,7 +212,7 @@ export default function SupervisorDashboard() {
           ].map((k) => (
             <div key={k.label} className="mt-card mt-stat" style={{ minHeight: 112 }}>
               <div className="mt-stat__top" style={{ color: k.alert ? 'var(--color-ruby)' : 'var(--color-white)' }}>{k.icon}</div>
-              <span className="mt-stat__value" style={{ color: k.alert ? 'var(--color-ruby)' : undefined }}>{k.value}</span>
+              <span className="mt-stat__value" style={{ color: k.alert ? 'var(--color-ruby)' : undefined }}>{stats ? k.value : '—'}</span>
               <span className="mt-stat__label">{k.label}</span>
             </div>
           ))}

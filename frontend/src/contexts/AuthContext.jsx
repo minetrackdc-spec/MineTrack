@@ -1,10 +1,25 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { authAPI } from '../api';
-import { setOfflineAccount, getQueue, removeFromQueue } from '../utils/offlineQueue';
+import { setOfflineAccount, getQueue, getRejected, removeFromQueue } from '../utils/offlineQueue';
 import { savedPushToken, storePushToken } from '../utils/iosPush';
 
 const AuthContext = createContext(null);
+
+// Identité (sans jeton ni mot de passe) gardée pour rouvrir l'app sans réseau.
+const SESSION_KEY = 'minetrack_session';
+const LOGOUT_KEY = 'minetrack_logout_pending';
+const store = (key, value) => {
+  try {
+    if (value) localStorage.setItem(key, JSON.stringify(value));
+    else localStorage.removeItem(key);
+  } catch { /* navigation privée */ }
+};
+const load = (key) => {
+  try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+};
+const isOffline = (error) => !error?.response;
+const saveSession = ({ sub, role, name, email }) => store(SESSION_KEY, { sub, role, name, email });
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -15,22 +30,40 @@ export function AuthProvider({ children }) {
     let active = true;
     let retryOnReconnect = true;
 
+    const openSession = (data) => {
+      setOfflineAccount(data?.sub);
+      setUser(data);
+    };
+    const expireSession = () => {
+      store(SESSION_KEY, null);
+      openSession(null);
+    };
+
     const restoreSession = async () => {
       if (!retryOnReconnect) return;
       if (!navigator.onLine) {
+        openSession(load(SESSION_KEY));
         setLoading(false);
         return;
       }
       retryOnReconnect = false;
       const version = sessionVersion.current;
       try {
+        // Déconnexion faite sans réseau : on ferme d'abord la session côté serveur.
+        if (load(LOGOUT_KEY)) {
+          await authAPI.logout();
+          store(LOGOUT_KEY, null);
+        }
         const { data } = await authAPI.me();
         if (!active || version !== sessionVersion.current) return;
-        setOfflineAccount(data.sub);
-        setUser(data);
+        openSession(data);
+        saveSession(data);
       } catch (error) {
         if (active && version === sessionVersion.current) {
-          retryOnReconnect = error.code === 'ERR_NETWORK';
+          // Seul un refus du serveur (401) ferme la session ; une panne passagère la garde.
+          retryOnReconnect = error.response?.status !== 401;
+          if (retryOnReconnect) openSession(load(SESSION_KEY));
+          else expireSession();
         }
       } finally {
         if (active) setLoading(false);
@@ -38,10 +71,12 @@ export function AuthProvider({ children }) {
     };
 
     window.addEventListener('online', restoreSession);
+    window.addEventListener('minetrack:session-expired', expireSession);
     restoreSession();
     return () => {
       active = false;
       window.removeEventListener('online', restoreSession);
+      window.removeEventListener('minetrack:session-expired', expireSession);
     };
   }, []);
 
@@ -50,6 +85,8 @@ export function AuthProvider({ children }) {
     sessionVersion.current++;
     setOfflineAccount(res.data.sub);
     setUser(res.data);
+    saveSession(res.data);
+    store(LOGOUT_KEY, null);
     return res.data;
   };
 
@@ -71,7 +108,11 @@ export function AuthProvider({ children }) {
     } catch { /* l'appareil sera purgé par APNs (410) ou au prochain enregistrement */ }
     try {
       await authAPI.logout();
-    } catch { /* cookie expiré ou réseau indisponible : la session locale est fermée quand même */ }
+    } catch (error) {
+      // La session locale est fermée quand même ; sans réseau, le cookie sera effacé au retour.
+      if (isOffline(error)) store(LOGOUT_KEY, true);
+    }
+    store(SESSION_KEY, null);
     sessionVersion.current++;
     setOfflineAccount(null);
     setUser(null);
@@ -86,9 +127,10 @@ export function AuthProvider({ children }) {
       storePushToken(account, null);
       // Les saisies hors ligne de ce compte ne pourront plus etre envoyees : on les efface.
       try {
-        for (const entry of await getQueue(account)) await removeFromQueue(entry.id);
+        for (const entry of [...await getQueue(account), ...await getRejected(account)]) await removeFromQueue(entry.id);
       } catch { /* IndexedDB indisponible : rien a nettoyer */ }
     }
+    store(SESSION_KEY, null);
     sessionVersion.current++;
     setOfflineAccount(null);
     setUser(null);

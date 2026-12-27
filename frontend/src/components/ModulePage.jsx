@@ -67,13 +67,17 @@ export default function ModulePage({
   const handleCreate = async (e) => {
     e.preventDefault();
     setSubmitting(true);
+    const body = { ...form };
+    formFields.filter((field) => field.type === 'number').forEach(({ key }) => {
+      // Champ vide = non renseigné (et non pas zéro).
+      body[key] = body[key] === '' || body[key] == null ? undefined : Number(body[key]);
+    });
     try {
-      const res = await api.create(form);
+      const res = await api.create(body);
       if (isOfflineQueued(res)) toast(offlineQueuedText(), 'info');
-      else toast(t('module.created'), 'success');
+      else { toast(t('module.created'), 'success'); fetchItems(); }
       setShowModal(false);
       setForm(defaultForm);
-      fetchItems();
     } catch (err) {
       const detail = err.response?.data?.detail;
       const message = !err.isAxiosError ? err.message : detail;
@@ -242,10 +246,7 @@ export default function ModulePage({
                           className="form-input"
                           placeholder={field.placeholder}
                           value={form[field.key] ?? ''}
-                          onChange={(e) => {
-                            const val = field.type === 'number' ? parseFloat(e.target.value) || 0 : e.target.value;
-                            setForm({ ...form, [field.key]: val });
-                          }}
+                          onChange={(e) => setForm({ ...form, [field.key]: e.target.value })}
                           required={field.required}
                           min={field.min}
                           max={field.max}

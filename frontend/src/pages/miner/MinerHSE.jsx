@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
-import { ShieldCheck, CheckCircle, Clock } from 'lucide-react';
+import { ShieldCheck, CheckCircle, Clock, AlertTriangle } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { hseChecklistsAPI } from '../../api';
+import PegInput from '../../components/PegInput';
+import { asList, currentShift, gasAlerts, isoDay } from '../../utils/field';
+import { isOfflineQueued, offlineQueuedText } from '../../utils/offlineFeedback';
 
 const STATUS = {
-  pending: { label: 'En attente de validation', color: 'var(--color-gold)' },
-  approved: { label: 'Validée par le superviseur', color: 'var(--color-emerald)' },
-  rejected: { label: 'Rejetée — à refaire', color: 'var(--color-ruby)' },
+  pending: { label: 'En attente de validation', color: 'var(--color-gold)', pill: 'mt-pill--soft-yellow' },
+  approved: { label: 'Validée par le superviseur', color: 'var(--color-emerald)', pill: 'mt-pill--soft-green' },
+  rejected: { label: 'Rejetée — à refaire', color: 'var(--color-ruby)', pill: 'mt-pill--soft-red' },
 };
-const today = () => new Date().toISOString().slice(0, 10);
+const GAS_FIELDS = [['gas_ch4', 'CH4 (%)', '0.1'], ['gas_co', 'CO (ppm)', '1'], ['gas_o2', 'O2 (%)', '0.1']];
 const num = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
 
 /** Declaration « Face Safe » : enregistree sur le serveur, validee par le superviseur. */
@@ -18,11 +21,12 @@ export default function MinerHSE() {
   const { user } = useAuth();
   const [history, setHistory] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [gas, setGas] = useState({ gas_ch4: '', gas_co: '', gas_o2: '' });
+  const danger = gasAlerts(gas); // non vide : la zone ne peut pas être certifiée sûre
 
   const loadHistory = () => hseChecklistsAPI.list()
     .then(({ data }) => {
-      const list = Array.isArray(data) ? data : data?.items || [];
-      setHistory(list.filter((d) => d.created_by === user?.email).slice(0, 5));
+      setHistory(asList(data).filter((d) => d.created_by === user?.email).slice(0, 5));
     })
     .catch(() => {});
 
@@ -34,29 +38,29 @@ export default function MinerHSE() {
     setBusy(true);
     try {
       const res = await hseChecklistsAPI.create({
-        peg_id: f.get('peg_id'),
+        peg_id: f.get('peg_id').trim(),
         shift: f.get('shift'),
-        date: today(),
+        date: isoDay(),
         shift_boss: f.get('shift_boss'),
         pic: f.get('pic') || user?.name || null,
-        gas_ch4: num(f.get('gas_ch4')),
-        gas_co: num(f.get('gas_co')),
-        gas_o2: num(f.get('gas_o2')),
+        gas_ch4: num(gas.gas_ch4),
+        gas_co: num(gas.gas_co),
+        gas_o2: num(gas.gas_o2),
         reentry_minutes: num(f.get('reentry_minutes')),
-        face_safe: true,
-        ventilation_ok: true,
-        gas_checked: true,
-        water_sprayed: true,
+        face_safe: f.get('face_safe') === 'on' && !danger.length,
+        ventilation_ok: f.get('ventilation_ok') === 'on',
+        gas_checked: true, // les trois relevés sont obligatoires
+        water_sprayed: f.get('water_sprayed') === 'on',
         supports_ok: f.get('supports_ok') === 'on',
         notes: f.get('notes') || null,
       });
-      toast(res.data?._offline_queued
-        ? 'Hors ligne : déclaration mise en file, envoyée au retour du réseau'
-        : 'Déclaration HSE envoyée au superviseur', 'success');
+      if (danger.length) toast('Gaz hors limites : zone NON certifiée. N\'entrez pas et prévenez votre chef de poste.', 'error', 15000);
+      if (isOfflineQueued(res)) toast(offlineQueuedText(), 'info');
+      else { toast('Déclaration HSE envoyée au superviseur', 'success'); loadHistory(); }
       e.target.reset();
-      loadHistory();
+      setGas({ gas_ch4: '', gas_co: '', gas_o2: '' });
     } catch (err) {
-      toast(err?.response?.data?.detail?.toString?.() || "Échec de l'envoi de la déclaration", 'error');
+      toast(err?.response?.data?.detail || "Échec de l'envoi de la déclaration", 'error');
     } finally {
       setBusy(false);
     }
@@ -71,16 +75,16 @@ export default function MinerHSE() {
         <h3 style={{ margin: 0, color: 'var(--color-white)', fontWeight: 700 }}>Déclaration HSE — Face Safe</h3>
       </div>
 
-      <div style={{ background: '#FFFFFF', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '1.5rem' }}>
+      <div style={{ background: 'var(--color-rock-2)', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '1.5rem' }}>
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
             <div className="form-group">
               <label className="form-label" htmlFor="hse-peg">PEG / Front</label>
-              <input id="hse-peg" type="text" name="peg_id" className="form-input" placeholder="Ex : 10L-XC5SS" required />
+              <PegInput id="hse-peg" name="peg_id" required />
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="hse-shift">Shift</label>
-              <select id="hse-shift" name="shift" className="form-select" defaultValue={new Date().getHours() >= 6 && new Date().getHours() < 18 ? 'day' : 'night'}>
+              <select id="hse-shift" name="shift" className="form-select" defaultValue={currentShift()}>
                 <option value="day">Jour</option>
                 <option value="night">Nuit</option>
               </select>
@@ -101,10 +105,20 @@ export default function MinerHSE() {
           <div>
             <span className="form-label" style={{ marginBottom: '0.5rem', display: 'block' }}>Relevés gaz (GDI)</span>
             <div className="mt-stack-on-phone" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
-              <div><label className="form-label" htmlFor="hse-ch4" style={{ fontSize: '0.75rem' }}>CH4 (%)</label><input id="hse-ch4" type="number" step="0.1" min="0" name="gas_ch4" className="form-input" defaultValue="0" /></div>
-              <div><label className="form-label" htmlFor="hse-co" style={{ fontSize: '0.75rem' }}>CO (ppm)</label><input id="hse-co" type="number" min="0" name="gas_co" className="form-input" defaultValue="0" /></div>
-              <div><label className="form-label" htmlFor="hse-o2" style={{ fontSize: '0.75rem' }}>O2 (%)</label><input id="hse-o2" type="number" step="0.1" min="0" name="gas_o2" className="form-input" defaultValue="20.9" /></div>
+              {GAS_FIELDS.map(([key, label, step]) => (
+                <div key={key}>
+                  <label className="form-label" htmlFor={key} style={{ fontSize: '0.75rem' }}>{label}</label>
+                  <input id={key} type="number" inputMode="decimal" step={step} min="0" className="form-input" placeholder="Valeur lue" required
+                    value={gas[key]} onChange={(e) => setGas({ ...gas, [key]: e.target.value })} />
+                </div>
+              ))}
             </div>
+            {danger.length > 0 && (
+              <div role="alert" style={{ marginTop: '0.75rem', padding: '0.85rem 1rem', border: '2px solid var(--color-ruby)', borderRadius: 'var(--radius-md)', color: 'var(--color-err-text)', fontWeight: 600 }}>
+                <AlertTriangle size={18} style={{ verticalAlign: 'middle' }} /> Gaz hors limites : {danger.join(' ; ')}.
+                <br />N'entrez pas dans la zone. La déclaration partira en « zone non sûre ».
+              </div>
+            )}
           </div>
 
           <div className="form-group">
@@ -112,10 +126,10 @@ export default function MinerHSE() {
             <input id="hse-reentry" type="number" min="0" name="reentry_minutes" className="form-input" placeholder="Ex : 30" required />
           </div>
 
-          <label className="form-checkbox-label"><input type="checkbox" className="form-checkbox" required /> Front sécurisé (purgé de tout bloc instable)</label>
-          <label className="form-checkbox-label"><input type="checkbox" className="form-checkbox" required /> Ventilation primaire et secondaire actives</label>
-          <label className="form-checkbox-label"><input type="checkbox" className="form-checkbox" required /> Niveaux de gaz vérifiés (CO, NO2) dans les normes</label>
-          <label className="form-checkbox-label"><input type="checkbox" className="form-checkbox" required /> Arrosage effectué (abattage des poussières)</label>
+          <label className="form-checkbox-label"><input type="checkbox" name="face_safe" className="form-checkbox" required={!danger.length} /> Front sécurisé (purgé de tout bloc instable)</label>
+          <label className="form-checkbox-label"><input type="checkbox" name="ventilation_ok" className="form-checkbox" required={!danger.length} /> Ventilation primaire et secondaire actives</label>
+          <label className="form-checkbox-label"><input type="checkbox" className="form-checkbox" required={!danger.length} /> Niveaux de gaz vérifiés (CO, NO2) dans les normes</label>
+          <label className="form-checkbox-label"><input type="checkbox" name="water_sprayed" className="form-checkbox" required={!danger.length} /> Arrosage effectué (abattage des poussières)</label>
           <label className="form-checkbox-label"><input type="checkbox" name="supports_ok" className="form-checkbox" /> Soutènement vérifié</label>
 
           <div className="form-group">
@@ -125,13 +139,13 @@ export default function MinerHSE() {
 
           <button type="submit" disabled={busy} style={{
             width: '100%', padding: '1rem', marginTop: '0.5rem',
-            background: 'linear-gradient(135deg, var(--color-emerald), #047857)',
+            background: danger.length ? '#B91C1C' : '#047857',
             color: 'white', border: 'none', borderRadius: 'var(--radius-md)',
             fontWeight: 700, fontSize: '1rem', cursor: busy ? 'wait' : 'pointer', opacity: busy ? 0.7 : 1,
             display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem',
           }}>
-            <CheckCircle size={20} />
-            {busy ? 'Envoi…' : 'Certifier la zone sécurisée'}
+            {danger.length ? <AlertTriangle size={20} /> : <CheckCircle size={20} />}
+            {busy ? 'Envoi…' : danger.length ? 'Signaler la zone NON sûre' : 'Certifier la zone sécurisée'}
           </button>
         </form>
       </div>
@@ -147,7 +161,7 @@ export default function MinerHSE() {
               <div key={d._id || d.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', background: 'rgba(17,18,20,0.03)', padding: '1rem', borderRadius: 'var(--radius-md)', borderLeft: `3px solid ${st.color}` }}>
                 <div>
                   <strong style={{ color: 'var(--color-white)', display: 'block' }}>{d.peg_id}</strong>
-                  <span style={{ color: st.color, fontSize: '0.8rem', fontWeight: 600 }}>{st.label}</span>
+                  <span className={`mt-pill ${st.pill}`}>{st.label}</span>
                 </div>
                 <span style={{ color: 'var(--color-chalk)', fontSize: '0.8rem' }}>{d.date}</span>
               </div>

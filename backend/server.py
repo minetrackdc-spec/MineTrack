@@ -16,7 +16,8 @@ from pathlib import Path
 from contextlib import asynccontextmanager
 from typing import Optional
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response, Depends
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response, Depends
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from dotenv import load_dotenv
@@ -41,7 +42,7 @@ from assistant import AssistantRequest, decide as decide_assistant_task, local_d
 from routers import operations
 from auth_utils import (
     hash_password, verify_password,
-    create_access_token, get_current_user, require_role
+    create_access_token, get_current_user, record_id, require_role
 )
 
 ROOT_DIR = Path(__file__).parent
@@ -339,6 +340,7 @@ TABLES = {
             location TEXT,
             date TEXT,
             reported_by TEXT,
+            status TEXT DEFAULT 'open',
             created_at TEXT,
             created_by TEXT
         )
@@ -490,6 +492,7 @@ async def ensure_db():
         ("hse_checklists", "status", "TEXT DEFAULT 'pending'"),
         ("hse_checklists", "reviewed_by", "TEXT"),
         ("hse_checklists", "reviewed_at", "TEXT"),
+        ("incidents", "status", "TEXT DEFAULT 'open'"),
     ])
     async with database.connect() as db:
         try:
@@ -575,6 +578,13 @@ app.add_middleware(
 )
 
 app.include_router(operations.router)
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error(_request: Request, error: RequestValidationError):
+    # Les écrans affichent « detail » tel quel : une liste d'objets ferait planter React.
+    fields = ", ".join(sorted({str(e["loc"][-1]) for e in error.errors()}))
+    return JSONResponse({"detail": f"Valeur invalide ou manquante : {fields}"}, status_code=422)
 
 
 # ─── Auth ─────────────────────────────────────────────────────────────────────
@@ -674,16 +684,19 @@ async def login(user_input: UserLogin, request: Request, response: Response):
     
     valid_user = None
     for u in users:
-        if verify_password(user_input.password, u["password"]):
+        # bcrypt est lent exprès : hors de la boucle, sinon chaque connexion fige tout le serveur.
+        if await asyncio.to_thread(verify_password, user_input.password, u["password"]):
             valid_user = u
             break
     if not users:
-        verify_password(user_input.password, _DUMMY_HASH)
+        await asyncio.to_thread(verify_password, user_input.password, _DUMMY_HASH)
 
     if not valid_user:
         raise HTTPException(status_code=401, detail="Invalid credentials")
     async with database.connect() as db:
         await db.execute("DELETE FROM auth_throttle WHERE bucket=?", (account_bucket,))
+        # Toute la mine partage une adresse IP : seuls les échecs comptent, sinon la relève se bloque.
+        await db.execute("UPDATE auth_throttle SET attempts=attempts-1 WHERE bucket=?", (ip_bucket,))
         await db.commit()
     if (valid_user["status"] or "active") != "active":
         raise HTTPException(status_code=403, detail="Compte en attente de validation par un administrateur ou un superviseur")
@@ -1088,10 +1101,19 @@ async def health():
     return {"status": "ok", "database": "postgres" if database.IS_POSTGRES else "sqlite"}
 
 
+# Dépense en dollars : montant converti, sinon montant saisi s'il est déjà en dollars.
+COST_USD = "COALESCE(amount_usd, CASE WHEN COALESCE(currency, 'USD') = 'USD' THEN amount END)"
+# Incidents des deux sources : registre HSE et signalements envoyés du terrain.
+ALL_INCIDENTS = (
+    "(SELECT type, severity, status, date FROM hse "
+    "UNION ALL SELECT 'field_report', severity, status, date FROM incidents) AS all_incidents"
+)
+
+
 @app.get("/api/dashboard/stats")
 async def dashboard_stats(current_user: dict = Depends(DASHBOARD_READERS)):
     async with database.connect() as db:
-        today = datetime.now(timezone.utc).date().isoformat()
+        today = database.mine_today().isoformat()
         async def count(table, where="1=1"):
             async with db.execute(f"SELECT COUNT(*) FROM {table} WHERE {where}") as c:
                 return (await c.fetchone())[0]
@@ -1116,8 +1138,8 @@ async def dashboard_stats(current_user: dict = Depends(DASHBOARD_READERS)):
                 "avg_progress": round(avg_progress, 1),
             },
             "safety": {
-                "open_incidents": await count("hse", "status='open'"),
-                "critical": await count("hse", "severity='critical'"),
+                "open_incidents": await count(ALL_INCIDENTS, "status <> 'closed'"),
+                "critical": await count(ALL_INCIDENTS, "status <> 'closed' AND severity='critical'"),
             },
             "equipment": {
                 "operational": await count("equipment", "status='operational'"),
@@ -1134,7 +1156,7 @@ async def dashboard_stats(current_user: dict = Depends(DASHBOARD_READERS)):
                 "expat": await count("labor", "origin_status='expat'"),
             },
             "financial": {
-                "total_cost_usd": round(await scalar("SELECT SUM(amount_usd) FROM financial"), 2),
+                "total_cost_usd": round(await scalar(f"SELECT SUM({COST_USD}) FROM financial"), 2),
             },
             "team_performance": team_performance,
         }
@@ -1143,14 +1165,14 @@ async def dashboard_stats(current_user: dict = Depends(DASHBOARD_READERS)):
 @app.get("/api/dashboard/charts")
 async def dashboard_charts(current_user: dict = Depends(DASHBOARD_READERS)):
     async with database.connect() as db:
-        today = datetime.now(timezone.utc).date()
+        today = database.mine_today()
         async with db.execute(
             "SELECT date, SUM(tonnage) FROM production WHERE date BETWEEN ? AND ? GROUP BY date ORDER BY date DESC",
             ((today - timedelta(days=29)).isoformat(), today.isoformat()),
         ) as c:
             prod = [{"date": r[0], "tonnage": r[1]} for r in await c.fetchall()]
 
-        async with db.execute("SELECT type, COUNT(*) FROM hse GROUP BY type") as c:
+        async with db.execute(f"SELECT type, COUNT(*) FROM {ALL_INCIDENTS} GROUP BY type") as c:
             hse_by_type = {r[0]: r[1] for r in await c.fetchall()}
 
         async with db.execute("SELECT status, COUNT(*) FROM equipment GROUP BY status") as c:
@@ -1174,7 +1196,7 @@ async def dashboard_charts(current_user: dict = Depends(DASHBOARD_READERS)):
 
         # Incidents par jour (14 derniers jours avec données)
         async with db.execute(
-            "SELECT date, COUNT(*) as n FROM incidents WHERE date IS NOT NULL AND date != '' GROUP BY date ORDER BY date DESC LIMIT 14"
+            f"SELECT date, COUNT(*) as n FROM {ALL_INCIDENTS} WHERE date IS NOT NULL AND date != '' GROUP BY date ORDER BY date DESC LIMIT 14"
         ) as c:
             incidents_by_day = [{"date": r[0], "count": r[1]} for r in await c.fetchall()]
 
@@ -1208,13 +1230,12 @@ async def list_pegs(current_user: dict = Depends(get_current_user)):
 
 
 @app.post("/api/pegs")
-async def create_peg(body: PegCreate, current_user: dict = Depends(get_current_user)):
-    uid = str(uuid.uuid4())
+async def create_peg(body: PegCreate, uid: str = Depends(record_id), current_user: dict = Depends(MANAGERS)):
     now = datetime.now(timezone.utc).isoformat()
     coords = json.dumps(body.coordinates) if body.coordinates else None
     async with database.connect() as db:
         await db.execute(
-            "INSERT INTO pegs VALUES (?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO pegs VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT (id) DO NOTHING",
             (uid, body.peg_id, body.zone, coords, body.status,
              body.date_installed, body.notes, now, current_user.get("email"))
         )
@@ -1239,8 +1260,10 @@ async def update_peg(item_id: str, body: PegUpdate, current_user: dict = Depends
         return {"message": "Nothing to update"}
     set_clause = ", ".join(f"{k}=?" for k in updates)
     async with database.connect() as db:
-        await db.execute(f"UPDATE pegs SET {set_clause} WHERE id=?", (*updates.values(), item_id))
+        updated = (await db.execute(f"UPDATE pegs SET {set_clause} WHERE id=?", (*updates.values(), item_id))).rowcount
         await db.commit()
+    if not updated:
+        raise HTTPException(status_code=404, detail="PEG introuvable")
     return {"message": "Updated"}
 
 
@@ -1275,25 +1298,38 @@ def make_generic_routes(route_name: str, table: str, ModelClass, fields: list):
         "face_examinations": "id, " + ", ".join(f for f in fields if f != "photo") + ", created_at, created_by",
     }.get(table, "*")
 
+    day_column = next((c for c in ("date", "reported_date", "date_installed") if c in fields), None)
+
     @app.get(f"/api/{route_name}")
-    async def list_items(current_user: dict = Depends(read_access)):
+    async def list_items(
+        date_from: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
+        date_to: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
+        current_user: dict = Depends(read_access),
+    ):
+        # Une période demandée est renvoyée complète ; sans période, les 200 dernières saisies.
+        where, args, limit = "", (), 200
+        if day_column and date_from and date_to:
+            where, args, limit = f"WHERE {day_column} BETWEEN ? AND ?", (date_from, date_to), 5000
         async with database.connect() as db:
-            async with db.execute(f"SELECT {list_columns} FROM {table} ORDER BY created_at DESC LIMIT 200") as cur:
+            async with db.execute(
+                f"SELECT {list_columns} FROM {table} {where} ORDER BY created_at DESC LIMIT {limit}", args
+            ) as cur:
                 rows = await cur.fetchall()
                 return rows_to_list(rows, cur)
 
     @app.post(f"/api/{route_name}")
-    async def create_item(body: ModelClass, background_tasks: BackgroundTasks, current_user: dict = Depends(write_access)):
-        uid = str(uuid.uuid4())
+    async def create_item(body: ModelClass, background_tasks: BackgroundTasks, uid: str = Depends(record_id),
+                          current_user: dict = Depends(write_access)):
         now = datetime.now(timezone.utc).isoformat()
         data = body.model_dump()
         values = [uid] + [json.dumps(data[f]) if f == "photos" else data.get(f) for f in fields] + [now, current_user.get("email")]
         placeholders = ",".join("?" for _ in range(len(values)))
         cols = "id," + ",".join(fields) + ",created_at,created_by"
         async with database.connect() as db:
-            await db.execute(f"INSERT INTO {table} ({cols}) VALUES ({placeholders})", values)
+            created = (await db.execute(
+                f"INSERT INTO {table} ({cols}) VALUES ({placeholders}) ON CONFLICT (id) DO NOTHING", values)).rowcount
             await db.commit()
-        if route_name in apple_push.MESSAGES:
+        if created and route_name in apple_push.MESSAGES:
             background_tasks.add_task(apple_push.notify_managers, route_name, current_user["sub"])
         return {"id": uid, **data, "created_at": now}
 
@@ -1366,7 +1402,7 @@ MODULES_CONFIG = [
     ("peg-advances", "peg_advances", PegAdvanceCreate,
      ["peg_id", "shift", "date", "drilled_meters", "blasted_holes", "mucked_tonnage", "notes"]),
     ("incidents", "incidents", IncidentCreate,
-     ["title", "description", "severity", "location", "date", "reported_by"]),
+     ["title", "description", "severity", "location", "date", "reported_by", "status"]),
     ("hse-checklists", "hse_checklists", HSEChecklistCreate,
      ["peg_id", "shift", "date", "face_safe", "ventilation_ok", "gas_checked", "water_sprayed", "supports_ok", "notes",
       "shift_boss", "pic", "gas_ch4", "gas_co", "gas_o2", "reentry_minutes"]),
@@ -1419,25 +1455,25 @@ async def reports_summary(current_user: dict = Depends(DASHBOARD_READERS)):
                 "by_material": await sum_group("production", "material_type", "tonnage"),
             },
             "safety_summary": {
-                "total_incidents": await count("hse"),
-                "by_type": await group("hse", "type"),
-                "by_severity": await group("hse", "severity"),
+                "total_incidents": await count(ALL_INCIDENTS),
+                "by_type": await group(ALL_INCIDENTS, "type"),
+                "by_severity": await group(ALL_INCIDENTS, "severity"),
             },
             "financial_summary": {
-                "total_expenditure": round(await scalar("SELECT SUM(amount_usd) FROM financial"), 2),
-                "by_category": await sum_group("financial", "category", "amount_usd"),
+                "total_expenditure": round(await scalar(f"SELECT SUM({COST_USD}) FROM financial"), 2),
+                "by_category": await sum_group("financial", "category", COST_USD),
             }
         }
 
 @app.get("/api/supervisor/alerts")
 async def supervisor_alerts(current_user: dict = Depends(MANAGERS)):
     async with database.connect() as db:
-        async with db.execute("SELECT * FROM incidents WHERE severity='high' OR severity='critical' ORDER BY created_at DESC LIMIT 20") as cur:
+        async with db.execute("SELECT * FROM incidents WHERE status <> 'closed' ORDER BY created_at DESC LIMIT 100") as cur:
             incidents = rows_to_list(await cur.fetchall(), cur)
         async with db.execute(
             "SELECT id, equipment_id, issue_type, description, reported_date, "
             "reported_by, status, created_at, created_by "
-            "FROM equipment_pannes WHERE status='open' ORDER BY created_at DESC LIMIT 20"
+            "FROM equipment_pannes WHERE status='open' ORDER BY created_at DESC LIMIT 100"
         ) as cur:
             pannes = rows_to_list(await cur.fetchall(), cur)
     return {"incidents": incidents, "pannes": pannes}

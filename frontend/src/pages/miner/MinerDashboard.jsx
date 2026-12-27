@@ -1,17 +1,31 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, ShieldCheck, Truck, Wrench, AlertTriangle, FileText, LayoutDashboard, CheckCircle, Clock, TrendingUp } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { hseChecklistsAPI, pegAdvancesAPI } from '../../api';
+import { asList, currentShift, isoDay } from '../../utils/field';
 
 export default function MinerDashboard() {
   const { user } = useAuth();
   const now = new Date();
+  // null = non chargé : on affiche « — », jamais un faux chiffre.
+  const [advances, setAdvances] = useState(null);
+  const [checklists, setChecklists] = useState(null);
+
+  useEffect(() => {
+    const today = { date_from: isoDay(), date_to: isoDay() };
+    const mine = (data) => asList(data).filter((r) => r.created_by === user?.email);
+    pegAdvancesAPI.list(today).then(({ data }) => setAdvances(mine(data))).catch(() => {});
+    hseChecklistsAPI.list(today).then(({ data }) => setChecklists(mine(data))).catch(() => {});
+  }, [user?.email]);
+
   const timeStr = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const dateStr = now.toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
 
   const stats = [
-    { label: 'Avancement PEG', value: '71%', color: 'var(--color-info)', icon: TrendingUp, sub: '10L-XC5SS' },
-    { label: 'HSE Validées', value: '3', color: 'var(--color-emerald)', icon: CheckCircle, sub: 'Ce shift' },
-    { label: 'Shift en cours', value: 'Jour', color: 'var(--color-gold)', icon: Clock, sub: `Depuis 06:00` },
+    { label: 'Avancements saisis', value: advances?.length ?? '—', color: 'var(--color-info)', icon: TrendingUp, sub: "Aujourd'hui" },
+    { label: 'HSE Validées', value: checklists?.filter((c) => c.status === 'approved').length ?? '—', color: 'var(--color-emerald)', icon: CheckCircle, sub: checklists ? `sur ${checklists.length} envoyée(s) aujourd'hui` : 'Non chargé' },
+    { label: 'Shift en cours', value: currentShift(now) === 'day' ? 'Jour' : 'Nuit', color: 'var(--color-gold)', icon: Clock, sub: currentShift(now) === 'day' ? 'Depuis 06:00' : 'Depuis 18:00' },
   ];
 
   const actions = [
@@ -36,11 +50,6 @@ export default function MinerDashboard() {
             {dateStr} — {timeStr} &nbsp;|&nbsp; Bienvenue, <strong style={{ color: 'var(--color-chalk)' }}>{user?.name || 'Opérateur'}</strong>
           </p>
         </div>
-        <div style={{ textAlign: 'right' }}>
-          <span style={{ display: 'inline-block', background: 'rgba(16,185,129,0.15)', border: '1px solid var(--color-emerald)', color: 'var(--color-emerald)', padding: '0.4rem 1rem', borderRadius: '20px', fontSize: '0.8rem', fontWeight: 700 }}>
-            🟢 En service — Zone MPAMA North
-          </span>
-        </div>
       </div>
 
       {/* Stats */}
@@ -53,7 +62,7 @@ export default function MinerDashboard() {
             <div>
               <p style={{ margin: '0 0 0.25rem 0', color: 'var(--color-stone)', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>{label}</p>
               <h3 style={{ margin: '0 0 0.15rem 0', color: 'var(--color-white)', fontSize: '2rem', fontWeight: 900, lineHeight: 1 }}>{value}</h3>
-              <span style={{ color: color, fontSize: '0.75rem', fontWeight: 600 }}>{sub}</span>
+              <span style={{ color: 'var(--color-stone)', fontSize: '0.75rem', fontWeight: 600 }}>{sub}</span>
             </div>
           </div>
         ))}
@@ -90,8 +99,8 @@ export default function MinerDashboard() {
                 <AlertTriangle size={22} color="var(--color-danger)" />
               </div>
               <div>
-                <h4 style={{ margin: '0 0 0.2rem 0', color: 'var(--color-danger)', fontSize: '0.95rem', fontWeight: 800 }}>🚨 Signaler Incident</h4>
-                <p style={{ margin: 0, color: 'var(--color-stone)', fontSize: '0.78rem' }}>Alerte immédiate au superviseur</p>
+                <h4 style={{ margin: '0 0 0.2rem 0', color: 'var(--color-err-text)', fontSize: '0.95rem', fontWeight: 800 }}>🚨 Signaler Incident</h4>
+                <p style={{ margin: 0, color: 'var(--color-chalk)', fontSize: '0.78rem' }}>Alerte immédiate au superviseur</p>
               </div>
             </div>
           </Link>
@@ -100,22 +109,15 @@ export default function MinerDashboard() {
 
       {/* PEG Recap */}
       <div style={{ background: 'var(--color-rock-2)', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '1.5rem' }}>
-        <h3 style={{ margin: '0 0 1.25rem 0', color: 'var(--color-white)', fontSize: '1rem', fontWeight: 700 }}>📍 État de mes PEGs (Shift actuel)</h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          {[
-            { name: '10L-XC5SS', activity: 'Forage', progress: 71, color: 'var(--color-info)' },
-            { name: '11L-FWS',   activity: 'Soutènement', progress: 100, color: 'var(--color-emerald)' },
-          ].map(peg => (
-            <div className="mt-wrap-on-phone" key={peg.name} style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-              <span style={{ color: 'var(--color-white)', fontWeight: 700, flex: '0 1 7rem' }}>{peg.name}</span>
-              <span style={{ color: 'var(--color-stone)', fontSize: '0.8rem', flex: '0 1 7rem' }}>{peg.activity}</span>
-              <div style={{ flex: 1, background: 'rgba(17,18,20,0.08)', height: '10px', borderRadius: '5px', overflow: 'hidden' }}>
-                <div style={{ width: `${peg.progress}%`, height: '100%', background: peg.color, borderRadius: '5px', transition: 'width 1s ease' }} />
-              </div>
-              <span style={{ color: peg.color, fontWeight: 800, width: '45px', textAlign: 'right' }}>{peg.progress}%</span>
-            </div>
-          ))}
-        </div>
+        <h3 style={{ margin: '0 0 1.25rem 0', color: 'var(--color-white)', fontSize: '1rem', fontWeight: 700 }}>📍 Mes avancements du jour</h3>
+        {!advances?.length ? (
+          <p style={{ margin: 0, color: 'var(--color-stone)' }}>{advances ? "Aucun avancement saisi aujourd'hui." : 'Données non chargées.'}</p>
+        ) : advances.map((a) => (
+          <div key={a._id} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem 1.5rem', padding: '0.5rem 0' }}>
+            <strong style={{ color: 'var(--color-white)' }}>{a.peg_id}</strong>
+            <span style={{ color: 'var(--color-chalk)' }}>{a.drilled_meters} m forés · {a.blasted_holes} trous · {a.mucked_tonnage} t marinées</span>
+          </div>
+        ))}
       </div>
 
     </div>

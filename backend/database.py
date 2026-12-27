@@ -22,6 +22,7 @@ import json
 import os
 import ssl
 import sqlite3
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -36,6 +37,11 @@ IS_POSTGRES = DATABASE_URL.startswith(("postgres://", "postgresql://"))
 if DATABASE_URL and not IS_POSTGRES:
     raise RuntimeError("DATABASE_URL doit être une URI PostgreSQL")
 DB_PATH = Path(os.environ.get("MINETRACK_DB_PATH") or ROOT_DIR / "minetrack.db")
+
+
+def mine_today() -> date:
+    """Jour à la mine (est de la RDC, UTC+2 toute l'année) : le serveur, lui, tourne en UTC."""
+    return datetime.now(timezone(timedelta(hours=2))).date()
 
 
 class PgIntegrityError(Exception):
@@ -191,7 +197,7 @@ def connect():
     """Connexion asynchrone (context manager), meme usage qu'aiosqlite.connect."""
     if IS_POSTGRES:
         return _PgConnection()
-    return aiosqlite.connect(DB_PATH)
+    return aiosqlite.connect(DB_PATH, timeout=30)
 
 
 # ─── Acces synchrone (auth_utils, create_accounts) ────────────────────────────

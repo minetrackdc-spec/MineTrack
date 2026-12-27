@@ -4,16 +4,17 @@ import api from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { payloadRows } from '../../utils/reportPdf';
+import { isoDay } from '../../utils/field';
 import { isOfflineQueued, offlineQueuedText } from '../../utils/offlineFeedback';
 
 const CSS = `
-.ssr{--ore:#EE9B5F;--ore-hot:#F6C29A;--panel:#FFFFFF;--line:#ECEDF0;--txt:#2A2C31;--muted:#8B8E95;
-color:var(--txt);font-family:'Inter',system-ui,sans-serif}
+.ssr{--ore:var(--color-ore);--ore-hot:#F6C29A;--panel:var(--color-rock-2);--line:var(--color-rock-3);--txt:var(--color-white);--muted:var(--color-stone);
+color:var(--txt)}
 .ssr h1{margin:0 0 .35rem;font-size:1.4rem}
 .ssr__bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr));gap:1rem;max-width:46rem;margin:1rem 0 1.5rem}
 .ssr__bar label{display:block;font-size:.76rem;color:var(--muted);margin-bottom:.3rem}
 .ssr__bar input,.ssr__bar select{width:100%;padding:.6rem .7rem;border:1px solid var(--line);border-radius:7px;
-background:#F7F8FA;color:var(--txt);font-size:.9rem}
+background:var(--color-surface-soft);color:var(--txt);font-size:.9rem}
 .ssr__list{display:grid;gap:.6rem;max-width:46rem}
 .ssr__item{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.9rem 1.1rem;
 border:1px solid var(--line);border-radius:9px;background:var(--panel);width:100%;color:var(--txt);
@@ -21,15 +22,15 @@ font-size:.95rem;cursor:pointer;text-align:left}
 .ssr__item:hover{border-color:var(--ore)}
 .ssr__item.is-open{border-color:var(--ore)}
 .ssr__tag{font-size:.72rem;padding:.2rem .55rem;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
-.ssr__tag.ok{color:#8fe388;border-color:#2f5a2c}
-.ssr__tag.miss{color:#ffab91;border-color:#5a3a2c}
+.ssr__tag.ok{color:var(--color-ok-text);border-color:currentColor}
+.ssr__tag.miss{color:var(--color-err-text);border-color:currentColor}
 .ssr__panel{margin-top:.6rem;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:1.25rem;max-width:46rem}
 .ssr__panel h2{margin:0 0 .3rem;font-size:1rem}
 .ssr__hint{margin:0 0 1rem;font-size:.8rem;color:var(--muted)}
 .ssr__field{display:grid;gap:.3rem;margin-bottom:.9rem}
 .ssr__field label{font-size:.78rem;color:var(--muted)}
 .ssr__field input,.ssr__field select,.ssr__field textarea{padding:.6rem .7rem;border:1px solid var(--line);
-border-radius:7px;background:#F7F8FA;color:var(--txt);font-size:.9rem;font-family:inherit}
+border-radius:7px;background:var(--color-surface-soft);color:var(--txt);font-size:.9rem;font-family:inherit}
 .ssr__field textarea{min-height:5rem;resize:vertical}
 .ssr__submit{margin-top:.5rem;display:inline-flex;align-items:center;gap:.5rem;padding:.65rem 1.2rem;border:0;
 border-radius:7px;background:linear-gradient(180deg,var(--ore-hot),var(--ore));color:#3F1F08;font-weight:700;
@@ -41,7 +42,7 @@ font-size:.9rem;cursor:pointer}
 .ssr__recent{margin-top:1rem;font-size:.82rem}
 .ssr__recent table{width:100%;border-collapse:collapse}
 .ssr__recent th{text-align:left;color:var(--muted);font-weight:500;padding:.4rem .5rem;border-bottom:1px solid var(--line)}
-.ssr__recent td{padding:.4rem .5rem;border-bottom:1px solid #F0F1F3}
+.ssr__recent td{padding:.4rem .5rem;border-bottom:1px solid var(--line)}
 `;
 
 // Catalogue des rapports partagés par plusieurs fonctions (cahier des charges §3).
@@ -166,7 +167,6 @@ const FUNCTIONS = {
   },
 };
 
-const today = () => new Date().toISOString().slice(0, 10);
 
 function emptyValues(fields) {
   const out = {};
@@ -196,6 +196,9 @@ function ReportField({ field, value, onChange }) {
   );
 }
 
+// Contrôle de sécurité : rien n'est « sûr » tant que ce n'est pas choisi.
+const EMPTY_FACE = { peg_id: '', ground_condition: '', hazards_observed: '', ventilation_ok: false, gas_readings: '', action_required: '' };
+
 export default function SupervisorShiftReports() {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -204,7 +207,7 @@ export default function SupervisorShiftReports() {
   const [sites, setSites] = useState([]);
   const [agents, setAgents] = useState([]);
   const [siteId, setSiteId] = useState('');
-  const [day, setDay] = useState(today());
+  const [day, setDay] = useState(isoDay());
   const [shift, setShift] = useState('day');
   const [reports, setReports] = useState([]);
   const [plans, setPlans] = useState([]);
@@ -216,7 +219,7 @@ export default function SupervisorShiftReports() {
   // Formulaires dédiés (PTO, face examination, ground support, layout) : pas de
   // "soumis une fois par shift", ce sont des journaux répétables.
   const [ptoForm, setPtoForm] = useState({ agent_id: '', leave_type: 'conge', days: 1, status: 'pending', notes: '' });
-  const [faceForm, setFaceForm] = useState({ peg_id: '', ground_condition: 'safe', hazards_observed: '', ventilation_ok: true, gas_readings: '', action_required: '', status: 'cleared' });
+  const [faceForm, setFaceForm] = useState(EMPTY_FACE);
   const [groundForm, setGroundForm] = useState({ peg_id: '', support_type: 'shotcrete', quantity: '', shotcrete_m3: '', concrete_m3: '', state: 'good', notes: '' });
   const [layoutForm, setLayoutForm] = useState({ plan_id: '', meters: '', azimuth: '', note: '' });
   // Dernieres saisies, rattachees au formulaire qui les a demandees : on
@@ -255,7 +258,7 @@ export default function SupervisorShiftReports() {
 
   const fetchRecent = (endpoint) => {
     const key = open;
-    api.get(endpoint).then(({ data }) => {
+    api.get(endpoint, { params: { date_from: day, date_to: day } }).then(({ data }) => {
       const list = Array.isArray(data) ? data : data.items || [];
       setRecentState({ key, list: list.filter((r) => (r.date || r.date_installed || '').startsWith(day)).slice(0, 10) });
     }).catch(() => setRecentState({ key, list: [] }));
@@ -337,9 +340,10 @@ export default function SupervisorShiftReports() {
     if (!requireSite()) return;
     setSubmitting(true);
     try {
-      const res = await api.post('/face-examinations', { ...faceForm, date: day, examiner: user?.name });
+      const cleared = faceForm.ground_condition === 'safe' && faceForm.ventilation_ok;
+      const res = await api.post('/face-examinations', { ...faceForm, status: cleared ? 'cleared' : 'action_required', date: day, examiner: user?.name });
       isOfflineQueued(res) ? toast(offlineQueuedText(), 'info') : toast('Face examination enregistrée', 'success');
-      setFaceForm({ peg_id: '', ground_condition: 'safe', hazards_observed: '', ventilation_ok: true, gas_readings: '', action_required: '', status: 'cleared' });
+      setFaceForm(EMPTY_FACE);
       fetchRecent('/face-examinations');
     } catch (err) {
       toast(err?.response?.data?.detail || 'Erreur lors de la soumission', 'error');
@@ -415,13 +419,13 @@ export default function SupervisorShiftReports() {
         </div>
         <div>
           <label htmlFor="ssr-date">Date</label>
-          <input id="ssr-date" type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} />
+          <input id="ssr-date" type="date" value={day} max={isoDay()} onChange={(e) => setDay(e.target.value)} />
         </div>
         <div>
           <label htmlFor="ssr-shift">Shift</label>
           <select id="ssr-shift" value={shift} onChange={(e) => setShift(e.target.value)}>
-            <option value="day">Day</option>
-            <option value="night">Night</option>
+            <option value="day">Jour</option>
+            <option value="night">Nuit</option>
           </select>
         </div>
       </div>
@@ -523,7 +527,8 @@ export default function SupervisorShiftReports() {
           </div>
           <div className="ssr__field">
             <label htmlFor="fe-ground">État du terrain</label>
-            <select id="fe-ground" value={faceForm.ground_condition} onChange={(e) => setFaceForm({ ...faceForm, ground_condition: e.target.value })}>
+            <select id="fe-ground" required value={faceForm.ground_condition} onChange={(e) => setFaceForm({ ...faceForm, ground_condition: e.target.value })}>
+              <option value="">Choisir…</option>
               <option value="safe">Sûr</option>
               <option value="unstable">Instable</option>
               <option value="hazardous">Dangereux</option>

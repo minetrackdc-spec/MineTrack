@@ -3,6 +3,7 @@ import { MapPin, CalendarRange, Ruler, Truck, Users, Plus, Check, AlertTriangle 
 import api from '../../api';
 import PageHero from '../../components/PageHero';
 import { isOfflineQueued, offlineQueuedText } from '../../utils/offlineFeedback';
+import { isoDay } from '../../utils/field';
 
 // Styles propres a la page ; cartes, champs et boutons viennent de index.css (.mt-*).
 const CSS = `
@@ -12,8 +13,8 @@ const CSS = `
 .adm .mt-btn{margin-top:1.1rem}
 .adm__table{margin-top:1.5rem}
 .adm__msg{margin-top:1rem;font-size:.88rem;display:flex;align-items:center;gap:.4rem}
-.adm__msg.err{color:#DC2626}
-.adm__msg.ok{color:#047857}
+.adm__msg.err{color:var(--color-err-text)}
+.adm__msg.ok{color:var(--color-ok-text)}
 .adm__bar{height:6px;border-radius:9999px;background:var(--color-rock-3);overflow:hidden;min-width:6rem;margin-bottom:.25rem}
 .adm__bar span{display:block;height:100%;border-radius:9999px;background:var(--color-ore)}
 `;
@@ -27,8 +28,6 @@ const TABS = [
 ];
 
 const MACHINE_TYPES = ['jumbo', 'loader', 'camion', 'ventilateur', 'face rig', 'support rig', 'longhole rig', 'autre'];
-const currentPeriod = () => new Date().toISOString().slice(0, 7);
-const today = () => new Date().toISOString().slice(0, 10);
 
 export default function AdminOperations() {
   const [tab, setTab] = useState('site');
@@ -40,8 +39,9 @@ export default function AdminOperations() {
   const [msg, setMsg] = useState(null);
 
   const [site, setSite] = useState({ name: '', code: '', location: '' });
-  const [plan, setPlan] = useState({ site_id: '', period: currentPeriod(), level: '', face: '', planned_meters: '' });
-  const [layout, setLayout] = useState({ site_id: '', plan_id: '', meters: '', azimuth: '', layout_date: today(), note: '' });
+  const [plan, setPlan] = useState({ site_id: '', period: isoDay().slice(0, 7), level: '', face: '', planned_meters: '' });
+  const [layout, setLayout] = useState({ site_id: '', plan_id: '', meters: '', azimuth: '', layout_date: isoDay(), note: '' });
+  const layoutPeriod = layout.layout_date.slice(0, 7); // fronts du mois du layout, pas du mois courant
   const [machine, setMachine] = useState({ site_id: '', machine_number: '', machine_type: 'jumbo', unit_number: '', brand: '' });
   const [agent, setAgent] = useState({ id_number: '', full_name: '', job_title: '', site_id: '' });
 
@@ -79,10 +79,10 @@ export default function AdminOperations() {
 
   useEffect(() => {
     if (tab !== 'layout' || !layout.site_id) return;
-    api.get('/monthly-plans', { params: { site_id: layout.site_id, period: currentPeriod() } })
+    api.get('/monthly-plans', { params: { site_id: layout.site_id, period: layoutPeriod } })
       .then(({ data }) => setPlans(data))
       .catch(() => {});
-  }, [tab, layout.site_id]);
+  }, [tab, layout.site_id, layoutPeriod]);
 
   const send = async (fn, okText) => {
     setBusy(true);
@@ -132,7 +132,7 @@ export default function AdminOperations() {
       });
       setLayout((l) => ({ ...l, meters: '', azimuth: '', note: '' }));
       if (isOfflineQueued(res)) return res;
-      await fetchPlans(layout.site_id, currentPeriod());
+      await fetchPlans(layout.site_id, layoutPeriod);
       const { data } = res;
       return data.over_plan
         ? { ...res, warning: `Cumul ${data.done_meters} m au-dessus du plan (${data.planned_meters} m).` }
@@ -301,7 +301,11 @@ export default function AdminOperations() {
               <div>
                 <label htmlFor="l-d">Date</label>
                 <input id="l-d" type="date" value={layout.layout_date} required
-                  onChange={(e) => setLayout({ ...layout, layout_date: e.target.value })} />
+                  onChange={(e) => {
+                    const next = { ...layout, layout_date: e.target.value };
+                    if (e.target.value.slice(0, 7) !== layoutPeriod) { setPlans([]); next.plan_id = ''; }
+                    setLayout(next);
+                  }} />
               </div>
               <div>
                 <label htmlFor="l-n">Note</label>

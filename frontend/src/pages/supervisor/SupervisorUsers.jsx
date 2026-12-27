@@ -71,7 +71,7 @@ export default function SupervisorUsers() {
     }
   };
 
-  const canDelete = (u) => u.email !== user?.email && (isAdmin || u.role !== 'admin');
+  const canDelete = (u) => u.email !== user?.email && canApprove(u); // mêmes droits que le serveur
 
   const deleteUser = async (u) => {
     if (!window.confirm(t('users.confirm_delete', { name: u.name, email: u.email }))) return;
@@ -98,7 +98,7 @@ export default function SupervisorUsers() {
               {filtered.length === 0 && <p className="mt-empty" style={{ padding: '0.75rem 0' }}>{t('users.none')}</p>}
               {filtered.map((u) => (
                 <div key={u.id} className="mt-list__item">
-                  <div className="mt-list__icon" style={{ background: '#FFF1E6', color: 'var(--color-ore-dark)', fontWeight: 600 }}>
+                  <div className="mt-list__icon" style={{ background: 'var(--color-ore-soft)', color: 'var(--color-ore-dark)', fontWeight: 600 }}>
                     {(u.name || u.email || '?').slice(0, 1).toUpperCase()}
                   </div>
                   <div className="mt-list__main">
@@ -109,7 +109,7 @@ export default function SupervisorUsers() {
                   <span className="mt-pill mt-pill--soft-gray">{roleLabel(u.role)}</span>
                   {u.status === 'pending' && canApprove(u) && (
                     <button type="button" onClick={() => approveUser(u)} title={t('users.approve')} aria-label={`${t('users.approve')} : ${u.name}`}
-                      className="mt-round" style={{ width: 36, height: 36, color: '#047857' }}>
+                      className="mt-round" style={{ width: 36, height: 36, color: 'var(--color-ok-text)' }}>
                       <Check size={17} />
                     </button>
                   )}

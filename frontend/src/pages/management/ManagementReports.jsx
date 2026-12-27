@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Sun, Moon, Layers, FileText, AlertTriangle, Download, Loader2 } from 'lucide-react';
 import PageHero from '../../components/PageHero';
 import api from '../../api';
+import { isoDay } from '../../utils/field';
 import { payloadRows } from '../../utils/reportPdf';
 
 // Rapport de shift d'un site : contexte et détail des rapports reçus.
@@ -76,7 +77,7 @@ background:var(--color-rock-2);box-shadow:var(--shadow-sm);color:var(--color-whi
 cursor:pointer;text-align:left;transition:var(--transition)}
 .mgt__btn:hover:enabled{box-shadow:var(--shadow-md);transform:translateY(-1px)}
 .mgt__btn:disabled{opacity:.55;cursor:not-allowed}
-.mgt__btn .mt-list__icon{background:#FFF1E6;color:var(--color-ore-dark)}
+.mgt__btn .mt-list__icon{background:var(--color-ore-soft);color:var(--color-ore-dark)}
 .mgt__btn--all .mt-list__icon{background:var(--color-surface-soft);color:var(--color-ash)}
 .mgt__btn--inline{display:inline-flex;width:auto}
 .mgt__chev{margin-left:auto;color:var(--color-stone)}
@@ -102,13 +103,12 @@ const REPORT_KEYS = [
   'tramming_machine_status', 'drilling_machine_status', 'longhole_report', 'critical_material',
 ];
 
-const today = () => new Date().toISOString().slice(0, 10);
 
 export default function ManagementReports() {
   const { t } = useTranslation();
   const [sites, setSites] = useState([]);
   const [view, setView] = useState({ step: 'sites', site: null, shift: null });
-  const [day, setDay] = useState(today());
+  const [day, setDay] = useState(isoDay());
   const [reports, setReports] = useState([]);
   const [coverage, setCoverage] = useState([]);
   const [open, setOpen] = useState(null);
@@ -174,7 +174,7 @@ export default function ManagementReports() {
   const dateField = (
     <div className="mgt__date mt-form">
       <label htmlFor="mgt-date" style={{ margin: 0 }}>{t('management.date')}</label>
-      <input id="mgt-date" type="date" value={day} max={today()} onChange={(e) => { setOpen(null); setDay(e.target.value); }} />
+      <input id="mgt-date" type="date" value={day} max={isoDay()} onChange={(e) => { setOpen(null); setDay(e.target.value); }} />
     </div>
   );
 
@@ -188,7 +188,7 @@ export default function ManagementReports() {
       <div className="mt-body mt-page">
         <p className="mt-card__eyebrow" style={{ margin: '0.25rem 0.2rem 0' }}>{t('management.subtitle')}</p>
 
-        {error && <p className="mgt__empty" role="alert" style={{ color: '#DC2626' }}><AlertTriangle size={16} /> {error}</p>}
+        {error && <p className="mgt__empty" role="alert" style={{ color: 'var(--color-err-text)' }}><AlertTriangle size={16} /> {error}</p>}
 
         {view.step === 'sites' && (
           <div className="mgt__grid">

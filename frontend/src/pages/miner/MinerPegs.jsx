@@ -3,9 +3,14 @@ import { useToast } from '../../contexts/ToastContext';
 import { MapPin, Save } from 'lucide-react';
 import { pegAdvancesAPI } from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
+import PegInput from '../../components/PegInput';
+import { currentShift, isoDay } from '../../utils/field';
+import { isOfflineQueued, offlineQueuedText } from '../../utils/offlineFeedback';
+
+const emptyForm = () => ({ peg_id: '', shift: currentShift(), drilled_meters: '', blasted_holes: '', mucked_tonnage: '' });
 
 export default function MinerPegs() {
-  const [formData, setFormData] = useState({ peg_id: '', shift: 'day', drilled_meters: '', blasted_holes: '', mucked_tonnage: '' });
+  const [formData, setFormData] = useState(emptyForm);
   const [history, setHistory] = useState([]);
   const [isSending, setIsSending] = useState(false);
   const { toast } = useToast();
@@ -24,20 +29,20 @@ export default function MinerPegs() {
     e.preventDefault();
     setIsSending(true);
     try {
-      await pegAdvancesAPI.create({
-        peg_id: formData.peg_id,
+      const res = await pegAdvancesAPI.create({
+        peg_id: formData.peg_id.trim(),
         shift: formData.shift,
-        date: new Date().toISOString().slice(0, 10),
+        date: isoDay(),
         drilled_meters: parseFloat(formData.drilled_meters) || 0,
         blasted_holes: parseInt(formData.blasted_holes) || 0,
         mucked_tonnage: parseFloat(formData.mucked_tonnage) || 0,
         notes: `Saisi par ${user?.name || user?.email || 'Mineur'}`,
       });
-      toast("Avancement enregistré avec succès", "success");
-      setFormData({ peg_id: '', shift: 'day', drilled_meters: '', blasted_holes: '', mucked_tonnage: '' });
-      loadHistory();
-    } catch {
-      toast("Erreur : l'avancement n'a pas pu être enregistré", "error");
+      if (isOfflineQueued(res)) toast(offlineQueuedText(), 'info');
+      else { toast('Avancement enregistré avec succès', 'success'); loadHistory(); }
+      setFormData(emptyForm());
+    } catch (err) {
+      toast(err?.response?.data?.detail || "Erreur : l'avancement n'a pas pu être enregistré", 'error');
     } finally {
       setIsSending(false);
     }
@@ -52,28 +57,28 @@ export default function MinerPegs() {
         <h3 style={{ margin: 0, color: 'var(--color-white)', fontWeight: 700 }}>Avancement PEG</h3>
       </div>
       
-      <div style={{ background: '#FFFFFF', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '1.5rem' }}>
+      <div style={{ background: 'var(--color-rock-2)', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '1.5rem' }}>
         <form onSubmit={handleSubmit}>
           
           <div className="form-group">
             <label className="form-label">ID PEG (Numéro du front)</label>
-            <input type="text" className="form-input" placeholder="Ex: N-450-W" value={formData.peg_id} onChange={e => setFormData({...formData, peg_id: e.target.value})} required />
+            <PegInput value={formData.peg_id} onChange={e => setFormData({...formData, peg_id: e.target.value})} required />
           </div>
           
           <div className="grid-2">
             <div className="form-group">
               <label className="form-label">Mètres forés</label>
-              <input type="number" step="0.1" className="form-input" placeholder="0.0" value={formData.drilled_meters} onChange={e => setFormData({...formData, drilled_meters: e.target.value})} />
+              <input type="number" min="0" step="0.1" className="form-input" placeholder="0.0" value={formData.drilled_meters} onChange={e => setFormData({...formData, drilled_meters: e.target.value})} />
             </div>
             <div className="form-group">
               <label className="form-label">Trous minés</label>
-              <input type="number" className="form-input" placeholder="0" value={formData.blasted_holes} onChange={e => setFormData({...formData, blasted_holes: e.target.value})} />
+              <input type="number" min="0" className="form-input" placeholder="0" value={formData.blasted_holes} onChange={e => setFormData({...formData, blasted_holes: e.target.value})} />
             </div>
           </div>
           
           <div className="form-group">
             <label className="form-label">Tonnage marinage (estimé)</label>
-            <input type="number" className="form-input" placeholder="0" value={formData.mucked_tonnage} onChange={e => setFormData({...formData, mucked_tonnage: e.target.value})} />
+            <input type="number" min="0" step="0.1" className="form-input" placeholder="0" value={formData.mucked_tonnage} onChange={e => setFormData({...formData, mucked_tonnage: e.target.value})} />
           </div>
           
           <button type="submit" disabled={isSending} style={{

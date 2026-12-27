@@ -5,6 +5,7 @@ const api = axios.create({
   baseURL: '/api',
   withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
+  timeout: 60000, // réseau figé au fond de la mine : la saisie part alors en file d'attente
 });
 
 const MUTATING_METHODS = ['post', 'put', 'patch', 'delete'];
@@ -16,6 +17,9 @@ api.interceptors.request.use((config) => {
     config.offlineAccount = getOfflineAccount();
     if (config.offlineAccount) {
       config.headers.set('X-MineTrack-Account', config.offlineAccount);
+      // Même identifiant à chaque renvoi : le serveur n'enregistre la saisie qu'une fois.
+      const key = config.method === 'post' && crypto.randomUUID?.();
+      if (key) config.headers.set('Idempotency-Key', key);
     }
   }
   return config;
@@ -27,10 +31,14 @@ api.interceptors.response.use(
     const config = error.config || {};
     const isNetworkFailure = !error.response && ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error.code);
 
-    if (isNetworkFailure && config.offlineAccount && !config.offlineReplay) {
+    // Session expirée (24 h) : retour à la connexion ; la saisie est gardée et partira après.
+    const sessionExpired = error.response?.status === 401 && !(config.url || '').startsWith('/auth');
+    if (sessionExpired) window.dispatchEvent(new CustomEvent('minetrack:session-expired'));
+
+    if ((isNetworkFailure || sessionExpired) && config.offlineAccount && !config.offlineReplay) {
       try {
         const data = config.data ? JSON.parse(config.data) : {};
-        const entry = await enqueueRequest({ account: config.offlineAccount, method: config.method, url: config.url, data });
+        const entry = await enqueueRequest({ account: config.offlineAccount, method: config.method, url: config.url, data, key: config.headers.get('Idempotency-Key') });
         window.dispatchEvent(new CustomEvent('minetrack:offline-queued'));
         // On résout comme si la requête avait réussi : l'écran ne bloque pas le mineur/géologue
         // sur le terrain. La synchronisation réelle se fait dès que la connexion revient.
@@ -72,9 +80,11 @@ export const dashboardAPI = {
 
 // ─── Module factories ─────────────────────────────────────────────────────
 const makeModule = (path) => ({
-  list: () => api.get(`/${path}`),
+  // Sans période : les 200 dernières saisies. Avec { date_from, date_to } : la période complète.
+  list: (params) => api.get(`/${path}`, { params }),
   create: (data) => api.post(`/${path}`, data),
   get: (id) => api.get(`/${path}/${id}`),
+  update: (id, data) => api.put(`/${path}/${id}`, data),
   delete: (id) => api.delete(`/${path}/${id}`),
 });
 

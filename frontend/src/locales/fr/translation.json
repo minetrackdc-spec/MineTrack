@@ -124,12 +124,9 @@
     "total_volume": "Volume Extrait",
     "total_expenses": "Dépenses Totales",
     "generating": "Génération...",
-    "analysis_prod_good": "Au cours de cette période, le volume d'extraction a atteint {{total}} tonnes. Cette performance est très satisfaisante et montre une nette amélioration par rapport au cycle précédent. Le processus de traitement maintient une efficacité optimale et les pertes de matériaux sont jugées minimales.",
-    "analysis_prod_stable": "Au cours de cette période, le volume d'extraction a atteint {{total}} tonnes. La cadence est stable, avec des rendements qui correspondent aux normes opérationnelles. Le processus de traitement maintient une efficacité optimale et les pertes de matériaux sont jugées minimales.",
-    "analysis_hse_safe": "Sur le plan de la sécurité, le site enregistre {{incidents}} incident(s) au total. Il est particulièrement encourageant de noter qu'aucun incident critique n'est à déplorer, ce qui souligne le strict respect des consignes HSE et l'efficacité de notre politique de prévention.",
-    "analysis_hse_danger": "Sur le plan de la sécurité, le site enregistre {{incidents}} incident(s) au total. Une attention immédiate est requise suite à l'enregistrement d'incidents critiques, nécessitant un renforcement des contrôles de sécurité.",
-    "analysis_finance": "L'analyse de gestion révèle des dépenses opérationnelles s'élevant à {{expenses}} $. L'allocation budgétaire reste maitrisée et conforme aux prévisions du trimestre. L'optimisation des flux logistiques a permis de limiter les dérapages financiers.",
-    "analysis_pegs": "L'état d'avancement des concessions (Pegs) montre un taux de complétion de {{completionRate}}%. Actuellement, {{active}} zone(s) demeurent en phase d'exploration ou d'exploitation active. L'organisation spatiale des chantiers suit fidèlement le plan de développement minier."
+    "analysis_hse_safe": "{{incidents}} incident(s) enregistré(s), aucun critique.",
+    "analysis_hse_danger": "{{incidents}} incident(s) enregistré(s), dont {{critical}} critique(s) : à traiter en priorité.",
+    "analysis_pegs": "{{completionRate}} % des PEG sont terminés ; {{active}} sont actifs."
   },
   "dashboard": {
     "welcome": "Bienvenue, {{name}}",

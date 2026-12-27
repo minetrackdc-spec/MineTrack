@@ -36,7 +36,7 @@ const columns = [
     key: 'grade_coltan_gt', label: 'Teneur Coltan (g/t)',
     render: (v) => {
       if (v == null) return '—';
-      return <span style={{ color: 'var(--color-ore)', fontWeight: 700 }}>{v} g/t</span>;
+      return <span style={{ color: 'var(--color-ore-dark)', fontWeight: 700 }}>{v} g/t</span>;
     }
   },
   { key: 'date', label: 'Date' },

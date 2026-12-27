@@ -6,7 +6,7 @@ Conventions alignées sur server.py : ids TEXT uuid, aiosqlite, require_role.
 import json
 import os
 import uuid
-from datetime import datetime, timezone, date
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional, List
 
@@ -15,7 +15,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 import database
-from auth_utils import get_current_user, require_role
+from auth_utils import get_current_user, record_id, require_role
+from models import Amount, Day, Quantity
 
 # Meme regle que server.py : MINETRACK_DB_PATH prime (ex. /tmp sur Vercel).
 DB_PATH = database.DB_PATH  # utilise seulement en mode SQLite
@@ -183,14 +184,14 @@ class MonthlyPlanCreate(BaseModel):
     period: str = Field(pattern=r"^\d{4}-\d{2}$")
     level: str
     face: str
-    planned_meters: float = Field(gt=0)
+    planned_meters: float = Field(gt=0, allow_inf_nan=False)
 
 
 class LayoutCreate(BaseModel):
     plan_id: str
-    meters: float = Field(gt=0)
-    azimuth: Optional[float] = None
-    layout_date: str
+    meters: float = Field(gt=0, allow_inf_nan=False)
+    azimuth: Optional[Amount] = None
+    layout_date: Day
     note: Optional[str] = None
 
 
@@ -205,7 +206,7 @@ class MachineCreate(BaseModel):
 
 class ShiftReportCreate(BaseModel):
     site_id: str
-    report_date: str
+    report_date: Day
     shift: str
     report_type: str
     payload: dict
@@ -220,12 +221,12 @@ class AgentCreate(BaseModel):
 
 class StockEntryCreate(BaseModel):
     site_id: str
-    report_date: str
+    report_date: Day
     shift: str
     category: str  # magasinier | explosifs
     material: str
-    consumption: Optional[float] = None
-    final_stock: Optional[float] = None
+    consumption: Optional[Quantity] = None
+    final_stock: Optional[Quantity] = None
     notes: Optional[str] = None
 
 
@@ -255,8 +256,10 @@ async def create_site(body: SiteCreate, current_user: dict = Depends(ADMIN)):
 @router.delete("/sites/{site_id}")
 async def deactivate_site(site_id: str, current_user: dict = Depends(ADMIN)):
     async with database.connect() as db:
-        await db.execute("UPDATE sites SET active=0 WHERE id=?", (site_id,))
+        updated = (await db.execute("UPDATE sites SET active=0 WHERE id=?", (site_id,))).rowcount
         await db.commit()
+    if not updated:
+        raise HTTPException(404, "Site introuvable")
     return {"message": "Site désactivé"}
 
 
@@ -319,9 +322,9 @@ async def list_layouts(plan_id: str = Query(...), current_user: dict = Depends(g
 @router.post("/layouts")
 async def create_layout(
     body: LayoutCreate,
+    uid: str = Depends(record_id),
     current_user: dict = Depends(require_role("admin", "supervisor", "support")),
 ):
-    uid = str(uuid.uuid4())
     async with database.connect() as db:
         async with db.execute(
             "SELECT planned_meters FROM monthly_plans WHERE id=?", (body.plan_id,)
@@ -330,20 +333,18 @@ async def create_layout(
         if not plan:
             raise HTTPException(404, "Plan introuvable")
 
-        async with db.execute(
-            "SELECT COALESCE(SUM(meters),0) FROM layouts WHERE plan_id=?", (body.plan_id,)
-        ) as cur:
-            done = (await cur.fetchone())[0]
-
         await db.execute(
             """INSERT INTO layouts (id, plan_id, meters, azimuth, layout_date, note, created_at, created_by)
-               VALUES (?,?,?,?,?,?,?,?)""",
+               VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (id) DO NOTHING""",
             (uid, body.plan_id, body.meters, body.azimuth, body.layout_date,
              body.note, now(), current_user.get("email")),
         )
         await db.commit()
+        async with db.execute(
+            "SELECT COALESCE(SUM(meters),0) FROM layouts WHERE plan_id=?", (body.plan_id,)
+        ) as cur:
+            total = (await cur.fetchone())[0]
 
-    total = done + body.meters
     return {
         "id": uid,
         "done_meters": round(total, 2),
@@ -420,8 +421,10 @@ async def create_agent(body: AgentCreate, current_user: dict = Depends(ADMIN)):
 @router.delete("/agents/{agent_id}")
 async def deactivate_agent(agent_id: str, current_user: dict = Depends(ADMIN)):
     async with database.connect() as db:
-        await db.execute("UPDATE agents SET active=0 WHERE id=?", (agent_id,))
+        updated = (await db.execute("UPDATE agents SET active=0 WHERE id=?", (agent_id,))).rowcount
         await db.commit()
+    if not updated:
+        raise HTTPException(404, "Agent introuvable")
     return {"message": "Agent désactivé"}
 
 
@@ -450,18 +453,18 @@ async def list_stock_entries(
 @router.post("/stock-entries")
 async def create_stock_entry(
     body: StockEntryCreate,
+    uid: str = Depends(record_id),
     current_user: dict = Depends(require_role("logistique", "admin")),
 ):
     if body.category not in ("magasinier", "explosifs"):
         raise HTTPException(422, "Catégorie invalide")
     if body.shift not in ("day", "night"):
         raise HTTPException(422, "Shift invalide")
-    uid = str(uuid.uuid4())
     async with database.connect() as db:
         await db.execute(
             """INSERT INTO stock_entries
                (id, site_id, report_date, shift, category, material, consumption, final_stock, notes, created_at, created_by)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+               VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (id) DO NOTHING""",
             (uid, body.site_id, body.report_date, body.shift, body.category, body.material,
              body.consumption, body.final_stock, body.notes, now(), current_user.get("email")),
         )
@@ -503,6 +506,7 @@ async def list_shift_reports(
 @router.post("/shift-reports")
 async def create_shift_report(
     body: ShiftReportCreate,
+    uid: str = Depends(record_id),
     current_user: dict = Depends(require_role("supervisor", "support", "admin")),
 ):
     if body.report_type not in REPORT_TYPES:
@@ -512,12 +516,11 @@ async def create_shift_report(
     if body.shift not in ("day", "night"):
         raise HTTPException(422, "Shift invalide")
 
-    uid = str(uuid.uuid4())
     async with database.connect() as db:
         await db.execute(
             """INSERT INTO shift_reports
                (id, site_id, report_date, shift, report_type, payload, created_at, created_by)
-               VALUES (?,?,?,?,?,?,?,?)""",
+               VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (id) DO NOTHING""",
             (uid, body.site_id, body.report_date, body.shift, body.report_type,
              json.dumps(body.payload, ensure_ascii=False), now(), current_user.get("email")),
         )
@@ -531,7 +534,7 @@ async def shift_reports_coverage(
     current_user: dict = Depends(SHIFT_REPORT_READERS),
 ):
     """Couverture des 9 rapports par site et par shift — vue 'Tous les rapports'."""
-    day = report_date or date.today().isoformat()
+    day = report_date or database.mine_today().isoformat()
     async with database.connect() as db:
         async with db.execute(
             """SELECT s.id, s.name, r.shift, r.report_type

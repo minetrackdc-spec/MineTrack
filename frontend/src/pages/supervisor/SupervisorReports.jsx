@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { FileText, Download, Loader2 } from 'lucide-react';
-import api, { dashboardAPI, supervisorAPI, incidentsAPI, equipmentPannesAPI } from '../../api';
+import api, { dashboardAPI, supervisorAPI, incidentsAPI, equipmentPannesAPI, financialAPI, hseAPI, productionAPI } from '../../api';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
 import PageHero from '../../components/PageHero';
+import { asList as list, isoDay as iso } from '../../utils/field';
+import { labelOf } from '../../utils/labels';
 
 const KINDS = {
   daily: { label: 'Journalier', days: 0 },
@@ -29,9 +31,8 @@ const REPORT_LABELS = {
   drilling_machine_status: 'Machines de forage', longhole_report: 'Long-trou', critical_material: 'Matériel critique',
 };
 
-const iso = (d) => d.toISOString().slice(0, 10);
 const fr = (s) => (s ? new Date(`${String(s).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR') : '—');
-const list = (data) => (Array.isArray(data) ? data : data?.items || []);
+const inUsd = (r) => (r.amount_usd != null ? Number(r.amount_usd) : (r.currency || 'USD') === 'USD' ? Number(r.amount || 0) : 0);
 const num = (v, d = 0) => Number(v || 0).toLocaleString('fr-FR', { maximumFractionDigits: d });
 
 export default function SupervisorReports() {
@@ -61,11 +62,13 @@ export default function SupervisorReports() {
     if (from > to) { toast(t('rep.err_dates'), 'error'); return; }
     setBusy(true);
     try {
-      const safe = (p) => p.then((r) => r.data).catch(() => null);
-      const [stats, charts, shiftReports, alerts, incidents, pannes] = await Promise.all([
-        safe(dashboardAPI.stats()), safe(dashboardAPI.charts()), safe(api.get('/shift-reports')),
-        safe(supervisorAPI.alerts()), safe(incidentsAPI.list()), safe(equipmentPannesAPI.list()),
-      ]);
+      // Une donnée qui ne charge pas arrête tout : un rapport signé ne doit pas dire
+      // « aucun incident » alors que la liste n'a pas pu être lue.
+      const period_ = { date_from: from, date_to: to };
+      const [stats, charts, shiftReports, alerts, fieldIncidents, hseRecords, pannes, production, finances] = (await Promise.all([
+        dashboardAPI.stats(), dashboardAPI.charts(), api.get('/shift-reports'), supervisorAPI.alerts(),
+        incidentsAPI.list(period_), hseAPI.list(period_), equipmentPannesAPI.list(period_), productionAPI.list(period_), financialAPI.list(period_),
+      ])).map((res) => res.data);
       const { generateReport } = await import('../../utils/reportPdf');
       const period = from === to ? fr(from) : `${fr(from)} — ${fr(to)}`;
       const sections = [];
@@ -78,7 +81,7 @@ export default function SupervisorReports() {
             type: 'table', caption: 'Indicateurs clés', widths: [2, 1],
             head: ['Indicateur', 'Valeur'],
             rows: [
-              ['Production totale', `${num(stats?.production?.total_tonnage, 1)} t`],
+              ['Production de la période', `${num(list(production).reduce((sum, p) => sum + Number(p.tonnage || 0), 0), 1)} t`],
               ['PEG actifs / total', `${num(stats?.pegs?.active)} / ${num(stats?.pegs?.total)}`],
               ['Avancement moyen des PEG', `${num(stats?.pegs?.avg_progress, 1)} %`],
               ['Incidents ouverts (dont critiques)', `${num(stats?.safety?.open_incidents)} (${num(stats?.safety?.critical)})`],
@@ -103,7 +106,9 @@ export default function SupervisorReports() {
       }
 
       if (content.production) {
-        const days = (charts?.production_trend || []).filter((d) => inRange(d.date));
+        const byDay = {};
+        list(production).forEach((p) => { byDay[p.date] = (byDay[p.date] || 0) + Number(p.tonnage || 0); });
+        const days = Object.entries(byDay).sort().map(([date, tonnage]) => ({ date, tonnage }));
         const total = days.reduce((a, d) => a + (d.tonnage || 0), 0);
         sections.push({
           title: 'Production',
@@ -115,25 +120,27 @@ export default function SupervisorReports() {
       }
 
       if (content.hse) {
-        const rows = list(incidents).filter((i) => inRange(i.date || i.created_at));
+        // Signalés sur le terrain + saisis dans le module HSE : le même total que les indicateurs.
+        const rows = [...list(fieldIncidents), ...list(hseRecords).map((h) => ({ ...h, title: labelOf(h.type) }))]
+          .sort((a, b) => String(b.date).localeCompare(String(a.date)));
         sections.push({
           title: 'Sécurité et incidents (HSE)',
           blocks: rows.length ? [{
             type: 'table', caption: 'Incidents déclarés sur la période', widths: [0.9, 2, 0.8, 1.4],
             head: ['Date', 'Incident', 'Gravité', 'Lieu'],
-            rows: rows.map((i) => [fr(i.date || i.created_at), [i.title, i.description].filter(Boolean).join('\n'), i.severity, i.location]),
+            rows: rows.map((i) => [fr(i.date || i.created_at), [i.title, i.description].filter(Boolean).join('\n'), labelOf(i.severity), i.location]),
           }] : [{ type: 'p', text: 'Aucun incident déclaré sur la période.' }],
         });
       }
 
       if (content.equipment) {
-        const rows = list(pannes).filter((p) => inRange(p.reported_date || p.created_at));
+        const rows = list(pannes);
         sections.push({
           title: 'Équipement',
           blocks: rows.length ? [{
             type: 'table', caption: 'Pannes signalées sur la période', widths: [0.9, 0.9, 1, 2, 0.8],
             head: ['Date', 'Engin', 'Type', 'Description', 'Statut'],
-            rows: rows.map((p) => [fr(p.reported_date || p.created_at), p.equipment_id, p.issue_type, p.description, p.status]),
+            rows: rows.map((p) => [fr(p.reported_date || p.created_at), p.equipment_id, labelOf(p.issue_type), p.description, p.status === 'open' ? 'Ouverte' : 'Réglée']),
           }] : [{ type: 'p', text: 'Aucune panne signalée sur la période.' }],
         });
       }
@@ -153,11 +160,11 @@ export default function SupervisorReports() {
         const groups = {};
         list(shiftReports).filter((r) => inRange(r.report_date)).forEach((r) => {
           const k = `${r.report_date}|${r.shift}|${r.site_name || r.site_id}`;
-          (groups[k] ||= []).push(REPORT_LABELS[r.report_type] || r.report_type);
+          if (REPORT_LABELS[r.report_type]) (groups[k] ||= new Set()).add(REPORT_LABELS[r.report_type]);
         });
         const rows = Object.entries(groups).sort().map(([k, types]) => {
           const [d, sh, site] = k.split('|');
-          return [fr(d), sh === 'night' ? 'Nuit' : 'Jour', site, `${types.length} / 9`, types.join(', ')];
+          return [fr(d), sh === 'night' ? 'Nuit' : 'Jour', site, `${types.size} / 9`, [...types].join(', ')];
         });
         sections.push({
           title: 'Rapports de shift',
@@ -171,7 +178,7 @@ export default function SupervisorReports() {
       if (content.finance) {
         sections.push({
           title: 'ERP et finances',
-          blocks: [{ type: 'p', text: `Coût opérationnel total enregistré : ${num(stats?.financial?.total_cost_usd, 2)} USD.` }],
+          blocks: [{ type: 'p', text: `Dépenses de la période : ${num(list(finances).reduce((sum, r) => sum + inUsd(r), 0), 2)} USD, sur ${list(finances).length} dépense(s) enregistrée(s).` }],
         });
       }
 
@@ -256,7 +263,7 @@ export default function SupervisorReports() {
           </div>
         </form>
         <section className="mt-card mt-card--row">
-          <div className="mt-list__icon" style={{ background: '#FFF1E6', color: 'var(--color-ore-dark)' }}><FileText size={18} /></div>
+          <div className="mt-list__icon" style={{ background: 'var(--color-ore-soft)', color: 'var(--color-ore-dark)' }}><FileText size={18} /></div>
           <p className="mt-card__eyebrow" style={{ margin: 0, fontSize: '0.88rem' }}>
             {t('rep.note')}
           </p>

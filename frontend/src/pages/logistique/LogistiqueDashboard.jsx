@@ -7,6 +7,7 @@ import { useToast } from '../../contexts/ToastContext';
 import AppShell from '../../components/AppShell';
 import PageHero from '../../components/PageHero';
 import { scrollToId } from '../../utils/scroll';
+import { isoDay } from '../../utils/field';
 import { isOfflineQueued, offlineQueuedText } from '../../utils/offlineFeedback';
 
 const CATEGORIES = [
@@ -15,7 +16,8 @@ const CATEGORIES = [
 ];
 
 
-const today = () => new Date().toISOString().slice(0, 10);
+
+const emptyForm = (category) => ({ material: category.materials[0], other: '', consumption: '', final_stock: '', notes: '' });
 
 export default function LogistiqueDashboard() {
   const { user } = useAuth();
@@ -26,14 +28,14 @@ export default function LogistiqueDashboard() {
   const [sites, setSites] = useState([]);
   const [category, setCategory] = useState('magasinier');
   const [siteId, setSiteId] = useState('');
-  const [day, setDay] = useState(today());
+  const [day, setDay] = useState(isoDay());
   const [shift, setShift] = useState('day');
   const [entries, setEntries] = useState([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
 
   const cat = CATEGORIES.find((c) => c.key === category);
-  const [form, setForm] = useState({ material: cat.materials[0], consumption: '', final_stock: '', notes: '' });
+  const [form, setForm] = useState(() => emptyForm(cat));
 
   useEffect(() => {
     api.get('/sites').then(({ data }) => setSites(data)).catch(() => setMsg({ type: 'err', text: t('lgs.err_server') }));
@@ -43,7 +45,7 @@ export default function LogistiqueDashboard() {
   const chooseCategory = (key) => {
     const next = CATEGORIES.find((c) => c.key === key);
     setCategory(key);
-    setForm({ material: next.materials[0], consumption: '', final_stock: '', notes: '' });
+    setForm(emptyForm(next));
   };
 
   const fetchEntries = () => {
@@ -66,12 +68,12 @@ export default function LogistiqueDashboard() {
         report_date: day,
         shift,
         category,
-        material: form.material,
+        material: form.material === 'autre' ? form.other.trim() : form.material,
         consumption: form.consumption === '' ? null : Number(form.consumption),
         final_stock: form.final_stock === '' ? null : Number(form.final_stock),
         notes: form.notes || null,
       });
-      setForm({ material: cat.materials[0], consumption: '', final_stock: '', notes: '' });
+      setForm(emptyForm(cat));
       if (isOfflineQueued(res)) {
         toast(offlineQueuedText(), 'info');
       } else {
@@ -119,7 +121,7 @@ export default function LogistiqueDashboard() {
             </div>
             <div>
               <label htmlFor="lgs-date">{t('lgs.date')}</label>
-              <input id="lgs-date" type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} />
+              <input id="lgs-date" type="date" value={day} max={isoDay()} onChange={(e) => setDay(e.target.value)} />
             </div>
             <div>
               <label htmlFor="lgs-shift">{t('lgs.shift')}</label>
@@ -145,18 +147,18 @@ export default function LogistiqueDashboard() {
             {form.material === 'autre' && (
               <div>
                 <label htmlFor="lgs-material-other">{t('lgs.specify')}</label>
-                <input id="lgs-material-other" placeholder={t('lgs.material_name')}
-                  onChange={(e) => setForm({ ...form, material: e.target.value })} />
+                <input id="lgs-material-other" required placeholder={t('lgs.material_name')} value={form.other}
+                  onChange={(e) => setForm({ ...form, other: e.target.value })} />
               </div>
             )}
             <div>
               <label htmlFor="lgs-consumption">{t('lgs.consumption')}</label>
-              <input id="lgs-consumption" type="number" step="0.01" value={form.consumption}
+              <input id="lgs-consumption" type="number" min="0" step="0.01" required={form.final_stock === ''} value={form.consumption}
                 onChange={(e) => setForm({ ...form, consumption: e.target.value })} />
             </div>
             <div>
               <label htmlFor="lgs-stock">{t('lgs.final_stock')}</label>
-              <input id="lgs-stock" type="number" step="0.01" value={form.final_stock}
+              <input id="lgs-stock" type="number" min="0" step="0.01" value={form.final_stock}
                 onChange={(e) => setForm({ ...form, final_stock: e.target.value })} />
             </div>
             <div>

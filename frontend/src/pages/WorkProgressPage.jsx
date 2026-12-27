@@ -15,7 +15,7 @@ const columns = [
         <div className="progress-bar" style={{ flex: 1 }}>
           <div className="progress-fill" style={{ width: `${v || 0}%` }}></div>
         </div>
-        <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--color-ore)' }}>{v || 0}%</span>
+        <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--color-ore-dark)' }}>{v || 0}%</span>
       </div>
     ),
   },

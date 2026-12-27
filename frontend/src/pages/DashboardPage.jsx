@@ -10,6 +10,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
 } from 'recharts';
 import { useAuth } from '../contexts/AuthContext';
+import { labelOf } from '../utils/labels';
 import './DashboardPage.css';
 
 const COLORS = ['#EE9B5F', '#10B981', '#3B82F6', '#F59E0B', '#8B5CF6', '#EF4444'];
@@ -92,13 +93,13 @@ export default function DashboardPage() {
     return path.split('.').reduce((acc, key) => acc?.[key], obj);
   }
 
-  const productionData = (charts?.production_trend || []).slice().reverse().map(p => ({
+  const productionData = (charts?.production_trend || []).map(p => ({
     date: p.date?.slice(5) || '',
     tonnage: Math.round(p.tonnage || 0)
   }));
 
-  const hseData = Object.entries(charts?.hse_by_type || {}).map(([name, value]) => ({ name, value }));
-  const equipData = Object.entries(charts?.equipment_status || {}).map(([name, value]) => ({ name, value }));
+  const hseData = Object.entries(charts?.hse_by_type || {}).map(([code, value]) => ({ name: labelOf(code), value }));
+  const equipData = Object.entries(charts?.equipment_status || {}).map(([code, value]) => ({ name: labelOf(code), value }));
 
   return (
     <div className="overview">
@@ -255,8 +256,8 @@ export default function DashboardPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               {[
                 { label: t('dashboard.pegs_total'), value: stats?.pegs?.total, color: 'var(--color-chalk)' },
-                { label: t('dashboard.pegs_active'), value: stats?.pegs?.active, color: 'var(--color-emerald)' },
-                { label: t('dashboard.pegs_completed'), value: stats?.pegs?.completed, color: 'var(--color-ore)' },
+                { label: t('dashboard.pegs_active'), value: stats?.pegs?.active, color: 'var(--color-ok-text)' },
+                { label: t('dashboard.pegs_completed'), value: stats?.pegs?.completed, color: 'var(--color-ore-dark)' },
               ].map(row => (
                 <div key={row.label} className="flex justify-between items-center">
                   <span className="text-sm text-muted">{row.label}</span>
@@ -275,8 +276,8 @@ export default function DashboardPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               {[
                 { label: t('dashboard.labor_total'), value: stats?.labor?.total, color: 'var(--color-chalk)' },
-                { label: t('dashboard.labor_national'), value: stats?.labor?.national, color: 'var(--color-emerald)' },
-                { label: t('dashboard.labor_expat'), value: stats?.labor?.expat, color: 'var(--color-ruby)' },
+                { label: t('dashboard.labor_national'), value: stats?.labor?.national, color: 'var(--color-ok-text)' },
+                { label: t('dashboard.labor_expat'), value: stats?.labor?.expat, color: 'var(--color-err-text)' },
               ].map(row => (
                 <div key={row.label} className="flex justify-between items-center">
                   <span className="text-sm text-muted">{row.label}</span>
@@ -285,7 +286,7 @@ export default function DashboardPage() {
               ))}
               <div className="flex justify-between items-center" style={{ borderTop: '1px solid var(--color-rock-3)', paddingTop: '0.5rem' }}>
                 <span className="text-sm text-muted">{t('kpi.arsp_ratio')}</span>
-                <span style={{ color: nationalRatio ? 'var(--color-gold)' : 'var(--color-chalk)', fontWeight: 700, fontSize: '1.1rem' }}>
+                <span style={{ color: nationalRatio ? 'var(--color-ore-dark)' : 'var(--color-chalk)', fontWeight: 700, fontSize: '1.1rem' }}>
                   {nationalRatio}%
                 </span>
               </div>

@@ -3,9 +3,9 @@ import { ShieldCheck, CheckCircle, XCircle, Wind, Clock } from 'lucide-react';
 import api, { hseChecklistsAPI } from '../../api';
 import { useToast } from '../../contexts/ToastContext';
 import PageHero from '../../components/PageHero';
+import { asList, gasAlerts } from '../../utils/field';
 import { isOfflineQueued, offlineQueuedText } from '../../utils/offlineFeedback';
 
-const asList = (data) => (Array.isArray(data) ? data : data?.items || []);
 const fr = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 const CHECKS = [
   ['face_safe', 'Front sécurisé'],
@@ -36,8 +36,8 @@ export default function SupervisorHSEValidation() {
     const id = d._id || d.id;
     try {
       const res = await api.post(`/hse-checklists/${id}/review`, { decision });
-      if (isOfflineQueued(res)) toast(offlineQueuedText(), 'info');
-      else toast(decision === 'approved' ? 'Déclaration validée' : 'Déclaration rejetée', 'success');
+      if (isOfflineQueued(res)) { toast(offlineQueuedText(), 'info'); return; }
+      toast(decision === 'approved' ? 'Déclaration validée' : 'Déclaration rejetée', 'success');
       setItems((prev) => prev.map((x) => ((x._id || x.id) === id ? { ...x, status: decision } : x)));
     } catch (err) {
       toast(err?.response?.data?.detail || 'Action impossible', 'error');
@@ -89,6 +89,9 @@ export default function SupervisorHSEValidation() {
               <span style={{ display: 'inline-flex', gap: '0.35rem', alignItems: 'center' }}><Wind size={15} /> CH4 {d.gas_ch4 ?? '—'} % · CO {d.gas_co ?? '—'} ppm · O2 {d.gas_o2 ?? '—'} %</span>
               <span style={{ display: 'inline-flex', gap: '0.35rem', alignItems: 'center' }}><Clock size={15} /> Ré-entrée : {d.reentry_minutes ?? '—'} min</span>
             </p>
+            {gasAlerts(d).length > 0 && (
+              <p role="alert" style={{ margin: '0.6rem 0 0', color: 'var(--color-err-text)', fontWeight: 600 }}>⚠️ Gaz hors limites : {gasAlerts(d).join(' ; ')}</p>
+            )}
             {d.notes && <p style={{ margin: '0.6rem 0 0', fontSize: '0.88rem', color: 'var(--color-chalk)' }}>{d.notes}</p>}
             {d.status && d.status !== 'pending' && (
               <p style={{ margin: '0.6rem 0 0', fontSize: '0.82rem', color: 'var(--color-stone)' }}>

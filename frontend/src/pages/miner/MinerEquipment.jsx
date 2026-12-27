@@ -4,6 +4,7 @@ import { equipmentPannesAPI } from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import { Wrench, AlertCircle } from 'lucide-react';
 import BreakdownPhotos from '../../components/BreakdownPhotos';
+import { isoDay } from '../../utils/field';
 
 export default function MinerEquipment() {
   const { toast } = useToast();
@@ -23,7 +24,7 @@ export default function MinerEquipment() {
         equipment_id: formData.get('equipment_id'),
         issue_type: formData.get('issue_type'),
         description: formData.get('description'),
-        reported_date: new Date().toISOString().slice(0, 10),
+        reported_date: isoDay(),
         reported_by: user?.name || user?.email || 'Mineur',
         status: 'open',
         photos,
@@ -47,7 +48,7 @@ export default function MinerEquipment() {
         <h3 style={{ margin: 0, color: 'var(--color-white)', fontWeight: 700 }}>Signaler Panne Engin</h3>
       </div>
 
-      <div style={{ background: '#FFFFFF', border: '1px solid var(--color-warning)', borderRadius: 'var(--radius-lg)', padding: '1.5rem', boxShadow: 'inset 0 0 20px rgba(245, 158, 11, 0.05)' }}>
+      <div style={{ background: 'var(--color-rock-2)', border: '1px solid var(--color-warning)', borderRadius: 'var(--radius-lg)', padding: '1.5rem', boxShadow: 'inset 0 0 20px rgba(245, 158, 11, 0.05)' }}>
         <form onSubmit={handleSubmit}>
           
           <div className="form-group">

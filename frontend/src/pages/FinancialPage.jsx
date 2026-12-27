@@ -1,20 +1,11 @@
 import { DollarSign } from 'lucide-react';
 import ModulePage from '../components/ModulePage';
 import { financialAPI } from '../api';
+import { labelOf } from '../utils/labels';
 
-const CATEGORY_COLORS = {
-  fuel: 'var(--color-ore)',
-  maintenance: 'var(--color-gold)',
-  labor: 'var(--color-amethyst)',
-  explosives: 'var(--color-ruby)',
-  equipment: 'var(--color-sapphire)',
-  redevance: 'var(--color-emerald)',
-  other: 'var(--color-stone)',
-};
-
-const CATEGORY_LABELS = {
-  fuel: 'Carburant', maintenance: 'Maintenance', labor: 'Main-d\'œuvre',
-  explosives: 'Explosifs', equipment: 'Équipements', redevance: 'Redevance Minière', other: 'Autre'
+const CATEGORY_BADGES = {
+  fuel: 'orange', maintenance: 'yellow', labor: 'purple', explosives: 'red',
+  equipment: 'blue', redevance: 'green', other: 'gray',
 };
 
 const columns = [
@@ -23,12 +14,7 @@ const columns = [
   {
     key: 'category', label: 'Catégorie',
     render: (v) => (
-      <span style={{
-        color: CATEGORY_COLORS[v] || 'var(--color-ash)',
-        fontWeight: 600, fontSize: '0.8rem'
-      }}>
-        {CATEGORY_LABELS[v] || v}
-      </span>
+      <span className={`badge badge-${CATEGORY_BADGES[v] || 'gray'}`}>{labelOf(v)}</span>
     )
   },
   { key: 'description', label: 'Description' },
@@ -42,11 +28,15 @@ const columns = [
   },
   {
     key: 'amount_usd', label: 'Montant (USD)',
-    render: (v) => (
-      <span style={{ color: 'var(--color-emerald)', fontWeight: 700 }}>
-        ${v?.toLocaleString('fr-FR', { minimumFractionDigits: 2 })}
-      </span>
-    )
+    render: (v, row) => {
+      const usd = v ?? (row.currency === 'USD' ? row.amount : null);
+      if (usd == null) return '—';
+      return (
+        <span style={{ color: 'var(--color-ok-text)', fontWeight: 700 }}>
+          ${usd.toLocaleString('fr-FR', { minimumFractionDigits: 2 })}
+        </span>
+      );
+    }
   },
   { key: 'peg_id', label: 'Peg' },
   { key: 'approved_by', label: 'Approuvé par' },

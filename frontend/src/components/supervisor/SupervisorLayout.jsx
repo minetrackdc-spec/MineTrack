@@ -14,14 +14,11 @@ export default function SupervisorLayout() {
   const [pendingCount, setPendingCount] = useState(0);
   const { pathname } = useLocation();
 
+  // Alertes ouvertes et demandes de compte (recalculees a chaque changement de page).
   useEffect(() => {
     supervisorAPI.alerts()
       .then(({ data }) => setAlertCount((data?.incidents?.length || 0) + (data?.pannes?.length || 0)))
       .catch(() => {});
-  }, []);
-
-  // Demandes de compte a valider (recalcule a chaque changement de page).
-  useEffect(() => {
     api.get('/supervisor/users')
       .then(({ data }) => setPendingCount((Array.isArray(data) ? data : []).filter((u) => u.status === 'pending').length))
       .catch(() => {});

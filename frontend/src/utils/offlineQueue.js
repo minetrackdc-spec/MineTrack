@@ -43,16 +43,29 @@ async function runRequest(mode, operation) {
   }
 }
 
-export async function enqueueRequest({ account, method, url, data }) {
-  const entry = { account, method, url, data, created_at: new Date().toISOString() };
+export async function enqueueRequest({ account, method, url, data, key }) {
+  const entry = { account, method, url, data, key, created_at: new Date().toISOString() };
   const id = await runRequest('readwrite', (store) => store.add(entry));
   return { ...entry, id };
 }
 
-export async function getQueue(account) {
+async function getEntries(account) {
   if (!account) return [];
   const entries = await runRequest('readonly', (store) => store.getAll());
   return entries.filter((entry) => entry.account === account);
+}
+
+export async function getQueue(account) {
+  return (await getEntries(account)).filter((entry) => !entry.rejected);
+}
+
+// Saisies refusées par le serveur : gardées sur l'appareil jusqu'à ce que leur auteur les ait vues.
+export async function getRejected(account) {
+  return (await getEntries(account)).filter((entry) => entry.rejected);
+}
+
+export async function markRejected(entry, reason) {
+  await runRequest('readwrite', (store) => store.put({ ...entry, rejected: reason }));
 }
 
 export async function removeFromQueue(id) {

@@ -1,7 +1,15 @@
 from pydantic import BaseModel, Field, ConfigDict, StringConstraints
-from typing import Annotated, List, Optional
+from typing import Annotated, List, Literal, Optional
 from datetime import datetime
 import uuid
+
+
+# Une valeur négative ou une date illisible fausserait les totaux : elle est refusée à la saisie.
+Day = Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}$")]
+Amount = Annotated[float, Field(allow_inf_nan=False)]
+Quantity = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+Percent = Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
+Count = Annotated[int, Field(ge=0)]
 
 
 def new_id() -> str:
@@ -42,7 +50,7 @@ class WorkProgressCreate(BaseModel):
     peg_id: str
     activity: str
     team: str
-    progress_percent: float = 0.0
+    progress_percent: Percent = 0.0
     status: str = "in_progress"  # planned | in_progress | completed | blocked
     start_date: Optional[str] = None
     end_date: Optional[str] = None
@@ -53,8 +61,8 @@ class WorkProgressCreate(BaseModel):
 class DrillingCreate(BaseModel):
     peg_id: str
     hole_id: str
-    depth_m: float
-    diameter_mm: float
+    depth_m: Quantity
+    diameter_mm: Quantity
     rock_type: Optional[str] = None
     status: str = "planned"
     date: Optional[str] = None
@@ -66,23 +74,23 @@ class DrillingCreate(BaseModel):
 class BlastingCreate(BaseModel):
     peg_id: str
     blast_id: str
-    explosives_kg: float
-    holes_count: int
+    explosives_kg: Quantity
+    holes_count: Count
     date: Optional[str] = None
     status: str = "planned"
     result: Optional[str] = None
-    advance_after_blast_m: Optional[float] = None
-    reentry_minutes: Optional[int] = None
+    advance_after_blast_m: Optional[Quantity] = None
+    reentry_minutes: Optional[Count] = None
     notes: Optional[str] = None
 
 
 # ---------- Production ----------
 class ProductionCreate(BaseModel):
     peg_id: str
-    date: str
+    date: Day
     material_type: str
-    volume_m3: float
-    tonnage: float
+    volume_m3: Quantity
+    tonnage: Quantity
     equipment_id: Optional[str] = None
     shift: str = "day"  # day | night
     notes: Optional[str] = None
@@ -94,7 +102,7 @@ class EquipmentCreate(BaseModel):
     name: str
     type: str  # excavator | truck | drill | crusher | loader
     status: str = "operational"  # operational | maintenance | breakdown | standby
-    hours_used: float = 0.0
+    hours_used: Quantity = 0.0
     next_service_date: Optional[str] = None
     location: Optional[str] = None
     notes: Optional[str] = None
@@ -107,7 +115,7 @@ class LaborCreate(BaseModel):
     role: str
     team: str
     shift: str = "day"
-    hours_worked: float = 0.0
+    hours_worked: Quantity = 0.0
     date: Optional[str] = None
     peg_id: Optional[str] = None
     origin_status: str = "national"  # national | expat
@@ -122,7 +130,7 @@ class HSECreate(BaseModel):
     severity: str = "low"  # low | medium | high | critical
     description: str
     location: str
-    date: str
+    date: Day
     reported_by: Optional[str] = None
     status: str = "open"  # open | investigating | closed
     corrective_action: Optional[str] = None
@@ -132,13 +140,13 @@ class HSECreate(BaseModel):
 class GeologyCreate(BaseModel):
     sample_id: str
     peg_id: Optional[str] = None
-    depth_from: float
-    depth_to: float
+    depth_from: Quantity
+    depth_to: Quantity
     rock_type: str
-    grade_au_gt: Optional[float] = None  # gold grade g/t
-    grade_cu_pct: Optional[float] = None  # copper %
-    grade_co_pct: Optional[float] = None  # cobalt %
-    grade_coltan_gt: Optional[float] = None # coltan g/t
+    grade_au_gt: Optional[Quantity] = None  # gold grade g/t
+    grade_cu_pct: Optional[Percent] = None  # copper %
+    grade_co_pct: Optional[Percent] = None  # cobalt %
+    grade_coltan_gt: Optional[Quantity] = None # coltan g/t
     date: Optional[str] = None
     geologist: Optional[str] = None
     notes: Optional[str] = None
@@ -160,12 +168,12 @@ class SupportCreate(BaseModel):
 # ---------- Financial ----------
 class FinancialCreate(BaseModel):
     record_id: str
-    date: str
+    date: Day
     category: str  # fuel | maintenance | labor | explosives | equipment | redevance | other
     currency: str = "USD" # USD | CDF
     description: str
-    amount: float
-    amount_usd: Optional[float] = None # Converted value
+    amount: Amount
+    amount_usd: Optional[Amount] = None # Converted value
     peg_id: Optional[str] = None
     approved_by: Optional[str] = None
     notes: Optional[str] = None
@@ -174,10 +182,10 @@ class FinancialCreate(BaseModel):
 class PegAdvanceCreate(BaseModel):
     peg_id: str
     shift: str
-    date: str
-    drilled_meters: float = 0.0
-    blasted_holes: int = 0
-    mucked_tonnage: float = 0.0
+    date: Day
+    drilled_meters: Quantity = 0.0
+    blasted_holes: Count = 0
+    mucked_tonnage: Quantity = 0.0
     notes: Optional[str] = None
 
 class IncidentCreate(BaseModel):
@@ -185,13 +193,14 @@ class IncidentCreate(BaseModel):
     description: str
     severity: str = "low" # low | medium | high | critical
     location: str
-    date: str
+    date: Day
     reported_by: Optional[str] = None
+    status: Literal["open", "closed"] = "open"
 
 class HSEChecklistCreate(BaseModel):
     peg_id: str
     shift: str
-    date: str
+    date: Day
     face_safe: bool = False
     ventilation_ok: bool = False
     gas_checked: bool = False
@@ -200,10 +209,10 @@ class HSEChecklistCreate(BaseModel):
     notes: Optional[str] = None
     shift_boss: Optional[str] = None
     pic: Optional[str] = None
-    gas_ch4: Optional[float] = None
-    gas_co: Optional[float] = None
-    gas_o2: Optional[float] = None
-    reentry_minutes: Optional[int] = None
+    gas_ch4: Optional[Percent] = None
+    gas_co: Optional[Quantity] = None
+    gas_o2: Optional[Percent] = None
+    reentry_minutes: Optional[Count] = None
 
 BreakdownPhoto = Annotated[str, StringConstraints(
     max_length=400_000, pattern=r"^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$"
@@ -214,7 +223,7 @@ class EquipmentPanneCreate(BaseModel):
     equipment_id: str
     issue_type: str
     description: str
-    reported_date: str
+    reported_date: Day
     reported_by: Optional[str] = None
     status: str = "open"
     photo: Optional[str] = None
@@ -226,7 +235,7 @@ class ProfilePhotoUpdate(BaseModel):
 
 class MiniReportCreate(BaseModel):
     shift: str
-    date: str
+    date: Day
     peg_id: str
     weather_conditions: str = "normal"
     safety_summary: str
@@ -238,16 +247,16 @@ class MiniReportCreate(BaseModel):
 class PtoCreate(BaseModel):
     employee_id: str
     employee_name: str
-    date: str
+    date: Day
     leave_type: str = "conge"
-    days: float = 1
+    days: Quantity = 1
     status: str = "pending"
     notes: Optional[str] = None
 
 
 class FaceExaminationCreate(BaseModel):
     peg_id: str
-    date: str
+    date: Day
     examiner: Optional[str] = None
     ground_condition: str = "safe"
     hazards_observed: Optional[str] = None
@@ -261,10 +270,10 @@ class FaceExaminationCreate(BaseModel):
 class GroundSupportCreate(BaseModel):
     peg_id: str
     support_type: str
-    quantity: float
-    date_installed: str
+    quantity: Quantity
+    date_installed: Day
     state: str = "good"
-    shotcrete_m3: Optional[float] = None
-    concrete_m3: Optional[float] = None
+    shotcrete_m3: Optional[Quantity] = None
+    concrete_m3: Optional[Quantity] = None
     notes: Optional[str] = None
 

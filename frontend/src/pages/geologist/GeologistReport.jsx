@@ -3,6 +3,8 @@ import { Download, Send } from 'lucide-react';
 import { miniReportsAPI } from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { currentShift, isoDay } from '../../utils/field';
+import { isOfflineQueued, offlineQueuedText } from '../../utils/offlineFeedback';
 
 const fields = [
   { key: 'weather_conditions', label: 'Conditions météo' },
@@ -16,8 +18,8 @@ export default function GeologistReport() {
   const { toast } = useToast();
   const { user } = useAuth();
   const [form, setForm] = useState(() => ({
-    date: new Date().toLocaleDateString('sv-SE'),
-    shift: 'Jour',
+    date: isoDay(),
+    shift: currentShift() === 'day' ? 'Jour' : 'Nuit',
     peg_id: '',
     weather_conditions: '',
     safety_summary: '',
@@ -25,6 +27,7 @@ export default function GeologistReport() {
     issues_encountered: '',
   }));
   const [busy, setBusy] = useState(false);
+  const [savedForm, setSavedForm] = useState(null); // rapport déjà transmis, tant qu'il n'est pas modifié
   const update = (key, value) => setForm((previous) => ({ ...previous, [key]: value }));
   const canSubmit = Boolean(form.peg_id.trim() && form.date && form.production_summary.trim());
 
@@ -33,13 +36,15 @@ export default function GeologistReport() {
     if (!canSubmit || busy) return;
     setBusy(true);
     try {
-      const { data } = await miniReportsAPI.create({
+      const res = await miniReportsAPI.create({
         ...Object.fromEntries(Object.entries(form).map(([key, value]) => [key, value.trim()])),
         submitted_by: user?.email || user?.name,
       });
-      toast(data?._offline_queued ? 'Rapport en attente de synchronisation.' : 'Rapport transmis.', 'success');
-    } catch {
-      toast('Impossible de transmettre le rapport.', 'error');
+      if (isOfflineQueued(res)) toast(offlineQueuedText(), 'info');
+      else toast('Rapport transmis.', 'success');
+      setSavedForm(form);
+    } catch (err) {
+      toast(err?.response?.data?.detail || 'Impossible de transmettre le rapport.', 'error');
     } finally {
       setBusy(false);
     }
@@ -91,7 +96,7 @@ export default function GeologistReport() {
         ))}
         <div className="field-report-actions">
           <button type="button" className="btn btn-secondary" disabled={!canSubmit || busy} onClick={download}><Download size={16} /> Télécharger le PDF</button>
-          <button type="submit" className="btn btn-primary" disabled={!canSubmit || busy}><Send size={16} /> Transmettre au superviseur</button>
+          <button type="submit" className="btn btn-primary" disabled={!canSubmit || busy || savedForm === form}><Send size={16} /> {savedForm === form ? 'Transmis ✓' : 'Transmettre au superviseur'}</button>
         </div>
       </form>
     </section>

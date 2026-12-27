@@ -3,11 +3,11 @@ import { Package, Download, Loader2 } from 'lucide-react';
 import api from '../../api';
 import { useToast } from '../../contexts/ToastContext';
 import PageHero from '../../components/PageHero';
+import { asList, isoDay } from '../../utils/field';
 
-const asList = (data) => (Array.isArray(data) ? data : data?.items || []);
 const fr = (iso) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR') : '—');
 const CATEGORY = { magasinier: 'Magasin', explosifs: 'Explosifs' };
-const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return isoDay(d); };
 
 /** Stocks reels : entrees saisies par la Logistique (API /stock-entries). */
 export default function SupervisorStocks() {
@@ -46,7 +46,7 @@ export default function SupervisorStocks() {
     setExporting(true);
     try {
       const { downloadXlsx } = await import('../../utils/xlsx');
-      downloadXlsx(`stocks_minetrack_${new Date().toISOString().slice(0, 10)}.xlsx`, 'Stocks', [
+      downloadXlsx(`stocks_minetrack_${isoDay()}.xlsx`, 'Stocks', [
         { header: 'Date', width: 12 }, { header: 'Shift', width: 8 },
         { header: 'Site', width: 18 }, { header: 'Catégorie', width: 12 },
         { header: 'Matériel', width: 18 }, { header: 'Consommation', width: 14 },

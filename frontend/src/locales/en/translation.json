@@ -124,12 +124,9 @@
     "total_volume": "Extracted Volume",
     "total_expenses": "Total Expenses",
     "generating": "Generating...",
-    "analysis_prod_good": "During this period, extraction volume reached {{total}} tons. This performance is highly satisfactory and shows clear improvement compared to the previous cycle. Processing efficiency remains optimal and material loss is minimal.",
-    "analysis_prod_stable": "During this period, extraction volume reached {{total}} tons. The rate is stable, with yields meeting operational standards. Processing efficiency remains optimal and material loss is minimal.",
-    "analysis_hse_safe": "Regarding safety, the site recorded {{incidents}} total incident(s). It is particularly encouraging that no critical incidents occurred, highlighting strict adherence to HSE guidelines and the effectiveness of our prevention policy.",
-    "analysis_hse_danger": "Regarding safety, the site recorded {{incidents}} total incident(s). Immediate attention is required following the recording of critical incidents, necessitating reinforced safety controls.",
-    "analysis_finance": "Management analysis reveals operational expenses totaling ${{expenses}}. Budget allocation remains controlled and aligns with quarterly forecasts. Logistics flow optimization helped limit financial deviations.",
-    "analysis_pegs": "Concession (Peg) progress shows a completion rate of {{completionRate}}%. Currently, {{active}} zone(s) remain in active exploration or mining phases. Spatial site organization closely follows the mining development plan."
+    "analysis_hse_safe": "{{incidents}} recorded incident(s), none critical.",
+    "analysis_hse_danger": "{{incidents}} recorded incident(s), {{critical}} of them critical: handle these first.",
+    "analysis_pegs": "{{completionRate}}% of pegs are completed; {{active}} are active."
   },
   "dashboard": {
     "welcome": "Welcome, {{name}}",

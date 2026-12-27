@@ -21,7 +21,7 @@ export default function MinerReport() {
         <h3 style={{ margin: 0, color: 'var(--color-white)', fontWeight: 700 }}>Rapport de Fin de Poste</h3>
       </div>
 
-      <div style={{ background: '#FFFFFF', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '1.5rem' }}>
+      <div style={{ background: 'var(--color-rock-2)', border: '1px solid var(--color-rock-3)', borderRadius: 'var(--radius-lg)', padding: '1.5rem' }}>
         <form onSubmit={handleSubmit}>
           
           <div className="form-group">

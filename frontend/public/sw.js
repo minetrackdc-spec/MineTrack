@@ -21,10 +21,10 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-async function fetchAndCache(cache, request) {
+async function fetchAndCache(cache, request, key = request) {
   const response = await fetch(request);
   if (response.ok && !response.redirected && !/no-store/i.test(response.headers.get('cache-control') || '')) {
-    await cache.put(request, response.clone()).catch(() => {});
+    await cache.put(key, response.clone()).catch(() => {});
   }
   return response;
 }
@@ -41,13 +41,14 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
   // Navigation (chargement de page) : réseau d'abord, repli sur le cache si hors-ligne.
+  // Toutes les adresses de l'app renvoient la même page : une seule copie (« / ») les ouvre toutes.
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       try {
-        return await fetchAndCache(cache, request);
+        return await fetchAndCache(cache, request, '/');
       } catch {
-        return await cache.match(request) || await cache.match('/') || Response.error();
+        return await cache.match('/') || Response.error();
       }
     })());
     return;

@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { Camera, Download, Printer, X } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
 import { groundSupportAPI } from '../../api';
+import { isoDay } from '../../utils/field';
+import { isOfflineQueued, offlineQueuedText } from '../../utils/offlineFeedback';
 
 const measurements = [
   ['rmr', 'RMR'], ['q', 'Q-System'], ['rqd', 'RQD (%)'], ['gsi', 'GSI'],
@@ -44,10 +46,11 @@ export default function GeologistGeotech() {
   const cameraRef = useRef(null);
   const { toast } = useToast();
   const [form, setForm] = useState(() => ({
-    peg_id: '', date_installed: new Date().toLocaleDateString('sv-SE'), state: '', notes: '',
+    peg_id: '', date_installed: isoDay(), state: '', notes: '',
   }));
   const [photos, setPhotos] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [savedForm, setSavedForm] = useState(null); // relevé déjà envoyé, tant qu'il n'est pas modifié
   const [showReport, setShowReport] = useState(false);
   const update = (key, value) => setForm((previous) => ({ ...previous, [key]: value }));
   const measurementRows = measurements.filter(([key]) => form[key] !== undefined && form[key] !== '')
@@ -70,16 +73,18 @@ export default function GeologistGeotech() {
     if (!ready() || busy) return;
     setBusy(true);
     try {
-      const { data } = await groundSupportAPI.create({
+      const res = await groundSupportAPI.create({
         peg_id: form.peg_id.trim(), date_installed: form.date_installed,
         support_type: form.support_type.trim(), state: form.state, quantity: Number(form.quantity),
         shotcrete_m3: form.shotcrete_m3 ? Number(form.shotcrete_m3) : null,
         concrete_m3: form.concrete_m3 ? Number(form.concrete_m3) : null,
         notes: [...details.map(([label, value]) => label + ' : ' + value), form.notes.trim()].filter(Boolean).join('\n'),
       });
-      toast(data?._offline_queued ? 'Relevé en attente de synchronisation.' : 'Relevé enregistré.', 'success');
-    } catch {
-      toast('Impossible d’enregistrer le relevé.', 'error');
+      if (isOfflineQueued(res)) toast(offlineQueuedText(), 'info');
+      else toast('Relevé enregistré.', 'success');
+      setSavedForm(form);
+    } catch (err) {
+      toast(err?.response?.data?.detail || 'Impossible d’enregistrer le relevé.', 'error');
     } finally {
       setBusy(false);
     }
@@ -165,7 +170,7 @@ export default function GeologistGeotech() {
           <button type="button" className="btn btn-secondary" disabled={!valid || busy}
             onClick={() => { if (ready()) setShowReport(true); }}>Aperçu imprimable</button>
           <button type="button" className="btn btn-secondary" disabled={!valid || busy} onClick={download}><Download size={16} /> Télécharger le PDF</button>
-          <button type="submit" className="btn btn-primary" disabled={!valid || busy}>Enregistrer</button>
+          <button type="submit" className="btn btn-primary" disabled={!valid || busy || savedForm === form}>{savedForm === form ? 'Enregistré ✓' : 'Enregistrer'}</button>
         </div>
       </form>
       {showReport && (

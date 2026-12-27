@@ -38,7 +38,7 @@ export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
 
   const addToast = useCallback((message, type = 'info', duration = 3500) => {
-    const id = Date.now();
+    const id = crypto.randomUUID?.() ?? Math.random(); // deux messages dans la même milliseconde
     setToasts((prev) => [...prev, { id, message, type }]);
     playToastSound(type);
     setTimeout(() => {

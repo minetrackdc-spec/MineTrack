@@ -4,6 +4,9 @@ import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { faceExaminationsAPI } from '../../api';
 import { preparePhoto } from '../../utils/photo';
+import PegInput from '../../components/PegInput';
+import { asList, isoDay } from '../../utils/field';
+import { isOfflineQueued, offlineQueuedText } from '../../utils/offlineFeedback';
 
 export default function GeologistFaceExam() {
   const { toast } = useToast();
@@ -11,12 +14,11 @@ export default function GeologistFaceExam() {
   const [exams, setExams] = useState([]);
   const [photo, setPhoto] = useState(null);
   const [isSending, setIsSending] = useState(false);
-  const [groundCondition, setGroundCondition] = useState('safe');
+  const [groundCondition, setGroundCondition] = useState(null); // à choisir : jamais « sûr » par défaut
 
   const loadExams = () => {
     faceExaminationsAPI.list().then(res => {
-      const items = Array.isArray(res.data) ? res.data : res.data?.items || [];
-      setExams(items.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 10));
+      setExams(asList(res.data).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 10));
     }).catch(() => {});
   };
 
@@ -36,28 +38,30 @@ export default function GeologistFaceExam() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!groundCondition) { toast("Indiquez l'état du terrain : sûr ou instable.", 'error'); return; }
     const formData = new FormData(e.target);
+    const ventilationOk = formData.get('ventilation_ok') === 'on';
     setIsSending(true);
     try {
-      await faceExaminationsAPI.create({
-        peg_id: formData.get('peg_id'),
-        date: new Date().toISOString().slice(0, 10),
+      const res = await faceExaminationsAPI.create({
+        peg_id: formData.get('peg_id').trim(),
+        date: isoDay(),
         examiner: user?.name || user?.email || 'Géologue',
         ground_condition: groundCondition,
         hazards_observed: formData.get('hazards_observed') || null,
-        ventilation_ok: formData.get('ventilation_ok') === 'on' ? 1 : 0,
+        ventilation_ok: ventilationOk ? 1 : 0,
         gas_readings: formData.get('gas_readings') || null,
         action_required: formData.get('action_required') || null,
-        status: groundCondition === 'safe' ? 'cleared' : 'action_required',
+        status: groundCondition === 'safe' && ventilationOk ? 'cleared' : 'action_required',
         photo: photo || null,
       });
-      toast('Face examination enregistrée', 'success');
+      if (isOfflineQueued(res)) toast(offlineQueuedText(), 'info');
+      else { toast('Face examination enregistrée', 'success'); loadExams(); }
       e.target.reset();
       setPhoto(null);
-      setGroundCondition('safe');
-      loadExams();
-    } catch {
-      toast("Erreur : l'inspection n'a pas pu être enregistrée", 'error');
+      setGroundCondition(null);
+    } catch (err) {
+      toast(err?.response?.data?.detail || "Erreur : l'inspection n'a pas pu être enregistrée", 'error');
     } finally {
       setIsSending(false);
     }
@@ -81,24 +85,24 @@ export default function GeologistFaceExam() {
 
           <div className="form-group">
             <label className="form-label">PEG / Front examiné</label>
-            <input type="text" name="peg_id" className="form-input" placeholder="Ex: 10L-XC5SS" required />
+            <PegInput name="peg_id" required />
           </div>
 
           <div className="form-group">
             <label className="form-label">État du terrain</label>
             <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <button type="button" onClick={() => setGroundCondition('safe')}
+              <button type="button" aria-pressed={groundCondition === 'safe'} onClick={() => setGroundCondition('safe')}
                 style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontWeight: 700,
                   border: `1px solid ${groundCondition === 'safe' ? 'var(--color-emerald)' : 'var(--color-stone)'}`,
                   background: groundCondition === 'safe' ? 'rgba(16,185,129,0.15)' : 'transparent',
-                  color: groundCondition === 'safe' ? 'var(--color-emerald)' : 'var(--color-chalk)' }}>
+                  color: groundCondition === 'safe' ? 'var(--color-ok-text)' : 'var(--color-chalk)' }}>
                 <ShieldCheck size={16} style={{ verticalAlign: 'middle', marginRight: '0.4rem' }} /> Sûr
               </button>
-              <button type="button" onClick={() => setGroundCondition('unstable')}
+              <button type="button" aria-pressed={groundCondition === 'unstable'} onClick={() => setGroundCondition('unstable')}
                 style={{ flex: 1, padding: '0.75rem', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontWeight: 700,
                   border: `1px solid ${groundCondition === 'unstable' ? 'var(--color-danger)' : 'var(--color-stone)'}`,
                   background: groundCondition === 'unstable' ? 'rgba(239,68,68,0.15)' : 'transparent',
-                  color: groundCondition === 'unstable' ? 'var(--color-danger)' : 'var(--color-chalk)' }}>
+                  color: groundCondition === 'unstable' ? 'var(--color-err-text)' : 'var(--color-chalk)' }}>
                 <AlertTriangle size={16} style={{ verticalAlign: 'middle', marginRight: '0.4rem' }} /> Instable / Danger
               </button>
             </div>
@@ -106,7 +110,7 @@ export default function GeologistFaceExam() {
 
           <div className="form-group">
             <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-white)', cursor: 'pointer' }}>
-              <input type="checkbox" name="ventilation_ok" defaultChecked /> Ventilation conforme
+              <input type="checkbox" name="ventilation_ok" /> Ventilation conforme (contrôlée sur place)
             </label>
           </div>
 
@@ -158,10 +162,11 @@ export default function GeologistFaceExam() {
               <div key={ex._id ?? ex.id} style={{ padding: '0.85rem 1rem', background: ex.ground_condition === 'safe' ? 'rgba(16,185,129,0.06)' : 'rgba(239,68,68,0.06)', border: `1px solid ${ex.ground_condition === 'safe' ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}`, borderRadius: 'var(--radius-md)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <strong style={{ color: 'var(--color-white)' }}>{ex.peg_id} — {ex.date}</strong>
-                  <span style={{ color: ex.ground_condition === 'safe' ? 'var(--color-emerald)' : 'var(--color-danger)', fontWeight: 700, fontSize: '0.85rem' }}>
+                  <span style={{ color: ex.ground_condition === 'safe' ? 'var(--color-ok-text)' : 'var(--color-err-text)', fontWeight: 700, fontSize: '0.85rem' }}>
                     {ex.ground_condition === 'safe' ? '✅ Sûr' : '⚠️ Instable'}
                   </span>
                 </div>
+                {Number(ex.ventilation_ok) === 0 && <p style={{ margin: '0.4rem 0 0 0', color: 'var(--color-err-text)', fontSize: '0.8rem' }}>Ventilation non conforme</p>}
                 {ex.hazards_observed && <p style={{ margin: '0.4rem 0 0 0', color: 'var(--color-chalk)', fontSize: '0.8rem' }}>Dangers : {ex.hazards_observed}</p>}
                 {ex.action_required && <p style={{ margin: '0.2rem 0 0 0', color: 'var(--color-stone)', fontSize: '0.8rem' }}>Action : {ex.action_required}</p>}
               </div>

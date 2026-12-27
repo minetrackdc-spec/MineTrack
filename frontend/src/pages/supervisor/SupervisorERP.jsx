@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CircleDollarSign } from 'lucide-react';
 import { financialAPI } from '../../api';
 import { useToast } from '../../contexts/ToastContext';
 import PageHero from '../../components/PageHero';
+import { asList, isoDay } from '../../utils/field';
 
-const asList = (data) => (Array.isArray(data) ? data : data?.items || []);
 const usd = (v) => `${Number(v || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} USD`;
 const CATEGORIES = {
   fuel: 'Carburant', maintenance: 'Maintenance', labor: "Main-d'œuvre", explosives: 'Explosifs',
@@ -18,22 +18,23 @@ export default function SupervisorERP() {
   const { toast } = useToast();
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(isoDay().slice(0, 7));
 
   useEffect(() => {
-    financialAPI.list()
-      .then(({ data }) => setRecords(asList(data)))
-      .catch(() => toast('Impossible de charger les dépenses', 'error'))
-      .finally(() => setLoading(false));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    let active = true;
+    // Le mois complet, pas seulement les 200 dernières dépenses.
+    financialAPI.list({ date_from: `${month}-01`, date_to: `${month}-31` })
+      .then(({ data }) => { if (active) setRecords(asList(data)); })
+      .catch(() => { if (active) { setRecords([]); toast('Impossible de charger les dépenses', 'error'); } })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [month]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const inMonth = useMemo(() => records.filter((r) => !month || String(r.date || '').startsWith(month)), [records, month]);
+  const inMonth = records.filter((r) => String(r.date || '').startsWith(month));
   const total = inMonth.reduce((s, r) => s + inUsd(r), 0);
-  const byCat = useMemo(() => {
-    const m = {};
-    inMonth.forEach((r) => { m[r.category || 'other'] = (m[r.category || 'other'] || 0) + inUsd(r); });
-    return Object.entries(m).sort((a, b) => b[1] - a[1]);
-  }, [inMonth]);
+  const totals = {};
+  inMonth.forEach((r) => { totals[r.category || 'other'] = (totals[r.category || 'other'] || 0) + inUsd(r); });
+  const byCat = Object.entries(totals).sort((a, b) => b[1] - a[1]);
   const max = Math.max(1, ...byCat.map(([, v]) => v));
   const unconverted = inMonth.filter((r) => r.amount_usd == null && (r.currency || 'USD') !== 'USD').length;
 
@@ -42,14 +43,14 @@ export default function SupervisorERP() {
       <PageHero title="ERP / Finances" subtitle="dépenses enregistrées" />
       <div className="mt-body mt-page mt-form">
         <section className="mt-card mt-card--row" style={{ flexWrap: 'wrap' }}>
-          <div className="mt-list__icon" style={{ background: '#FFF1E6', color: 'var(--color-ore-dark)' }}><CircleDollarSign size={18} /></div>
+          <div className="mt-list__icon" style={{ background: 'var(--color-ore-soft)', color: 'var(--color-ore-dark)' }}><CircleDollarSign size={18} /></div>
           <div style={{ flex: 1, minWidth: 160 }}>
-            <p className="mt-card__eyebrow">Total {month ? 'du mois' : 'global'}</p>
+            <p className="mt-card__eyebrow">Total du mois</p>
             <p style={{ margin: 0, fontSize: '1.6rem', fontWeight: 500 }}>{usd(total)}</p>
           </div>
           <div style={{ minWidth: 180 }}>
             <label htmlFor="erp-month">Mois</label>
-            <input id="erp-month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+            <input id="erp-month" type="month" value={month} onChange={(e) => { if (e.target.value) setMonth(e.target.value); }} />
           </div>
         </section>
         {unconverted > 0 && (
